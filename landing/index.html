@@ -22,16 +22,29 @@
         <p>Capture photos and video with time and GPS. File them by trip, find them on a map, and share the originals with a record of where they were taken.</p>
         <a class="cta" href="#install">Get GeoSnap <span aria-hidden="true">↓</span></a>
       </div>
-      <figure class="hero-image"><img src="assets/capture.webp" alt="Illustrated instant photos of an alpine trail marked with a location pin" width="680" height="680" fetchpriority="high"></figure>
+      <figure class="hero-image">
+        <img class="hero-art" src="assets/capture.webp" alt="" width="680" height="680" fetchpriority="high">
+        <img class="hero-screen" src="assets/app-photo.webp" alt="GeoSnap’s Android photo viewer showing a saved capture with its controls" width="600" height="1333">
+      </figure>
     </section>
     <section id="workflow" class="workflow">
       <div class="wrap">
         <h2>From shutter to handoff.</h2>
-        <div class="steps">
-          <article><span>Capture</span><h3>Save where you shot</h3><p>GeoSnap saves the GPS fix available at the shutter. Keep the original and create a separate copy with a location stamp.</p></article>
-          <article><span>Organize</span><h3>Find it again</h3><p>Group captures by trip, browse a calendar or map, and add a place name, category or note.</p></article>
-          <article><span>Share</span><h3>Pack a field record</h3><p>Export a postcard or contact sheet, share a records CSV, or bundle originals and checksums in a ZIP.</p></article>
+        <div class="screen-board">
+          <figure>
+            <img src="assets/app-photo.webp" alt="GeoSnap photo viewer with Share, Place, Details and Delete actions" width="600" height="1333" loading="lazy">
+            <figcaption><h3>Take a photo</h3><p>GeoSnap records the time and available GPS fix, then saves the original.</p></figcaption>
+          </figure>
+          <figure>
+            <img src="assets/app-gallery.webp" alt="GeoSnap Photos gallery grouped by date" width="600" height="1333" loading="lazy">
+            <figcaption><h3>Find it in Photos</h3><p>Look it up by date or file it under a trip. Long-press to select and export captures.</p></figcaption>
+          </figure>
+          <figure>
+            <img src="assets/app-places.webp" alt="GeoSnap Places map with photo pins and place albums" width="600" height="1333" loading="lazy">
+            <figcaption><h3>See it on a map</h3><p>Open Places to browse your pins, zoom in, or open a location in Google Maps.</p></figcaption>
+          </figure>
         </div>
+        <p class="demo-label">Actual Android screens shown with sample captures.</p>
       </div>
     </section>
     <section id="install" class="install wrap">
@@ -39,10 +52,14 @@
         <p class="platform">Android 8 and newer</p>
         <h2>Take GeoSnap out in the field.</h2>
         <p>Capture offline and choose when to use online address lookup. GeoSnap is free to use and support is optional.</p>
-        <a id="download" class="cta" href="https://github.com/NoticedXAaryan/Geosnap/releases">View GitHub releases <span aria-hidden="true">↗</span></a>
-        <p id="release-status" class="small">When a signed release is published, its APK appears here.</p>
+        <a id="download" class="cta" href="https://github.com/NoticedXAaryan/Geosnap/releases/download/android-preview-v1.0.0/geosnap-preview.apk">Download Android preview <span aria-hidden="true">↓</span></a>
+        <p id="release-status" class="small">GeoSnap Preview installs separately from GeoSnap.</p>
       </div>
-      <img src="assets/permissions.webp" alt="" width="680" height="680" loading="lazy">
+      <ol class="install-list">
+        <li>Download the APK on your Android phone.</li>
+        <li>Open the downloaded file. If Android asks, allow your browser or Files app to install it.</li>
+        <li>Open GeoSnap Preview and choose which permissions to allow.</li>
+      </ol>
     </section>
   </main>
   <footer class="site-footer wrap"><span>GeoSnap for Android</span><a href="https://github.com/NoticedXAaryan/Geosnap">Source repository ↗</a></footer>

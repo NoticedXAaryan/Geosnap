@@ -1,0 +1,47 @@
+appId: com.geosnap.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+      location: allow
+      microphone: deny
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp:
+          stopApp: false
+          permissions:
+            camera: allow
+            location: allow
+            microphone: deny
+      - tapOn:
+          id: onboarding-skip
+- tapOn:
+    id: open-camera
+- tapOn:
+    id: mode-video
+- tapOn:
+    id: shutter-button
+    enabled: true
+- tapOn:
+    id: com.android.permissioncontroller:id/permission_deny_button
+- extendedWaitUntil:
+    visible: Stop recording
+    timeout: 20000
+- tapOn:
+    id: shutter-button
+    enabled: true
+- assertVisible:
+    id: record-audio
+- assertVisible: Muted
+- tapOn:
+    id: camera-close
+- extendedWaitUntil:
+    visible:
+      id: gallery-item-.*
+    timeout: 20000
+- tapOn:
+    id: gallery-item-.*
+- assertVisible:
+    id: video-player

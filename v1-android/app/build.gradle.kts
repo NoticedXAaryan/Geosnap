@@ -13,6 +13,8 @@ val local = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+val previewBuild = providers.gradleProperty("geosnapPreview").map(String::toBoolean).getOrElse(false)
+
 android {
     namespace = "com.geosnap.app"
     // Current Compose/AndroidX releases need API 37.1+ to compile against; targetSdk stays separate.
@@ -21,14 +23,15 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.geosnap.app"
+        applicationId = if (previewBuild) "com.geosnap.app.preview" else "com.geosnap.app"
+        manifestPlaceholders["geosnapAppLabel"] = if (previewBuild) "GeoSnap Preview" else "GeoSnap"
         minSdk = 26
         targetSdk = 36
         // v0 (Expo) shipped versionCode 2; v1 starts above it so it installs as an upgrade.
         versionCode = providers.gradleProperty("geosnapVersionCode").map(String::toInt).getOrElse(10)
         versionName = providers.gradleProperty("geosnapVersionName").getOrElse("1.0.0")
         buildConfigField("String", "UPDATE_FEED_URL", JsonOutput.toJson(System.getenv("UPDATE_FEED_URL").orEmpty().ifBlank { local.getProperty("updates.feedUrl", "https://github.com/NoticedXAaryan/Geosnap/releases/latest/download/geosnap-update.json") }))
-        buildConfigField("String", "SUPPORT_UPI", JsonOutput.toJson(System.getenv("GEOSNAP_SUPPORT_UPI") ?: local.getProperty("support.upi", "")))
+        buildConfigField("String", "SUPPORT_UPI", JsonOutput.toJson(if (previewBuild) "" else System.getenv("GEOSNAP_SUPPORT_UPI") ?: local.getProperty("support.upi", "")))
     }
 
     signingConfigs {
@@ -51,7 +54,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(if (previewBuild) "debug" else "release")
         }
     }
 
