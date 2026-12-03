@@ -35,10 +35,7 @@ class JsonFile<T>(private val file: File, private val serializer: KSerializer<T>
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, "${file.name}.tmp")
         tmp.writeText(AppJson.encodeToString(serializer, value))
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
-        }
+        java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
 
@@ -63,8 +60,7 @@ class CaptureRepository(context: Context, private val scope: CoroutineScope) {
     fun get(id: String) = _captures.value.firstOrNull { it.id == id }
 
     private fun persist() {
-        val snapshot = _captures.value
-        scope.launch(Dispatchers.IO) { writeLock.withLock { store.write(snapshot) } }
+        scope.launch(Dispatchers.IO) { writeLock.withLock { store.write(_captures.value) } }
     }
 
     fun add(c: Capture) {
@@ -74,6 +70,11 @@ class CaptureRepository(context: Context, private val scope: CoroutineScope) {
 
     fun update(id: String, change: (Capture) -> Capture) {
         _captures.update { list -> list.map { if (it.id == id) change(it) else it } }
+        persist()
+    }
+
+    fun fileUnder(ids: Set<String>, tripId: String?) {
+        _captures.update { list -> list.map { if (it.id in ids) it.copy(tripId = tripId) else it } }
         persist()
     }
 
@@ -105,7 +106,6 @@ class PreferencesRepository(context: Context, private val scope: CoroutineScope)
 
     fun update(change: (Preferences) -> Preferences) {
         _prefs.update(change)
-        val snapshot = _prefs.value
-        scope.launch(Dispatchers.IO) { writeLock.withLock { store.write(snapshot) } }
+        scope.launch(Dispatchers.IO) { writeLock.withLock { store.write(_prefs.value) } }
     }
 }

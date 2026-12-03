@@ -44,6 +44,31 @@ object Share {
         context.startActivity(Intent.createChooser(intent, "Export records"))
     }
 
+    suspend fun workPackage(context: Context, list: List<Capture>) {
+        val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val out = File.createTempFile("geosnap-" + LocalDate.now() + "-", ".zip", dir)
+            try {
+                out.outputStream().use { stream -> WorkPackage.write(stream, list) { CaptureRepository.fileOf(it.uri) } }
+                out
+            } catch (e: Exception) {
+                out.delete()
+                throw e
+            }
+        }
+        val intent = Intent(Intent.ACTION_SEND).setType("application/zip")
+            .putExtra(Intent.EXTRA_STREAM, uriFor(context, file))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "Export work package"))
+    }
+
+    fun image(context: Context, file: File) {
+        val intent = Intent(Intent.ACTION_SEND).setType("image/jpeg")
+            .putExtra(Intent.EXTRA_STREAM, uriFor(context, file))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "Share layout"))
+    }
+
     fun openUrl(context: Context, url: String) {
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -90,7 +90,7 @@ class CaptureSaver(
     }
 
     /** Record a capture whose original file is already written. */
-    fun onCaptured(id: String, kind: MediaKind, file: File, snap: ShutterSnapshot, durationMs: Long? = null): Capture {
+    fun onCaptured(id: String, kind: MediaKind, file: File, snap: ShutterSnapshot, durationMs: Long? = null, tripId: String? = null): Capture {
         val (w, h) = dimensions(file, kind)
         val c = Capture(
             id = id,
@@ -100,6 +100,7 @@ class CaptureSaver(
             height = h,
             durationMs = durationMs,
             capturedAt = snap.capturedAt,
+            tripId = tripId,
             tzOffsetMinutes = snap.tzOffsetMinutes,
             fix = snap.fix,
             fixStatus = snap.fixStatus,
@@ -165,7 +166,7 @@ class CaptureSaver(
 
     private suspend fun tilesFor(c: Capture, p: Preferences): Bitmap? {
         val fix = c.fix ?: return null
-        if (p.overlayStyle != OverlayStyle.Map || !p.onlineLookup) return null
+        if (!describePlace(c).locationVisible || p.overlayStyle != OverlayStyle.Map || !p.onlineLookup) return null
         return renderer.loadTiles(http, fix.latitude, fix.longitude, p.mapStyle)
     }
 
@@ -180,7 +181,7 @@ class CaptureSaver(
         val out = File(repo.mediaDir, "${c.id}_stamped.jpg")
         FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         bmp.recycle()
-        copyExif(original, out)
+        copyExif(original, out, describePlace(c).locationVisible)
         out
     }
 
@@ -236,7 +237,8 @@ class CaptureSaver(
             val r = MediaMetadataRetriever()
             try {
                 r.setDataSource(file.absolutePath)
-                r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 480, 480) ?: return null
+                if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 480, 480) ?: return null
+                else return null // API 26 cannot decode a bounded video thumbnail.
             } finally { r.release() }
         }
         val out = File(repo.thumbDir, "${c.id}.jpg")
@@ -266,9 +268,14 @@ class CaptureSaver(
         }
         val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val uri = resolver.insert(collection, values) ?: return null
-        resolver.openOutputStream(uri)?.use { out -> src.inputStream().use { it.copyTo(out) } }
-        if (Build.VERSION.SDK_INT >= 29) resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        return uri.toString()
+        try {
+            requireNotNull(resolver.openOutputStream(uri)).use { out -> src.inputStream().use { it.copyTo(out) } }
+            if (Build.VERSION.SDK_INT >= 29) resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            return uri.toString()
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
     }
 
     companion object {
@@ -300,10 +307,10 @@ class CaptureSaver(
         )
 
         /** The stamped copy keeps the original's GPS and time tags (it is already upright). */
-        fun copyExif(from: File, to: File) = runCatching {
+        fun copyExif(from: File, to: File, locationVisible: Boolean) = runCatching {
             val src = ExifInterface(from.absolutePath)
             val dst = ExifInterface(to.absolutePath)
-            EXIF_TAGS.forEach { tag -> src.getAttribute(tag)?.let { dst.setAttribute(tag, it) } }
+            EXIF_TAGS.filter { locationVisible || !it.startsWith("GPS") }.forEach { tag -> src.getAttribute(tag)?.let { dst.setAttribute(tag, it) } }
             dst.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
             dst.saveAttributes()
         }

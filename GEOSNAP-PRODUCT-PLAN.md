@@ -1,5 +1,7 @@
 # GeoSnap product and implementation plan
 
+The [Android release plan](docs/ANDROID-RELEASE-PLAN.md) tracks the current native Android product. The Expo milestone snapshot below is historical.
+
 GeoSnap captures a photo or short video, records where and when it was taken, and helps the user turn it into either a visual keepsake or an organized work record. The same original can power an attractive photo strip for a trip recap and a plain field record for a client. Neither requires an account, a subscription, or a connection at the moment of capture.
 
 **Progress (2026-11-19):** Milestone 1 (foundation — tokens, fonts, icons, empty-state art, docs) is implemented in-app. Milestone 2 is partially done (frozen shutter geotag snapshot + camera location status chip). Milestones 3–5 (trips, templates, work ZIP) are not started. Optional donations remain sandbox-ready and ungated. See `README.md` for the live status table.

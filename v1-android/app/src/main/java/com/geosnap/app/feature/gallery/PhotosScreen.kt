@@ -117,6 +117,10 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 import kotlin.random.Random
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import android.widget.Toast
 
 private val GAP = 6.dp
 private val SIDE = 12.dp
@@ -145,6 +149,12 @@ fun PhotosScreen(nav: NavHostController, dayFilter: String?, placeFilter: String
     var filterKey by remember { mutableStateOf<FilterKey>(FilterKey.All) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var selectMode by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var exportItems by remember { mutableStateOf(emptyList<Capture>()) }
+    var exporting by remember { mutableStateOf(false) }
+    var layoutItems by remember { mutableStateOf(emptyList<Capture>()) }
+    var filing by remember { mutableStateOf(false) }
+    var tripFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var day by remember(dayFilter) { mutableStateOf(dayFilter) }
     var place by remember(placeFilter) { mutableStateOf(placeFilter) }
@@ -159,7 +169,10 @@ fun PhotosScreen(nav: NavHostController, dayFilter: String?, placeFilter: String
             category = (filterKey as? FilterKey.Cat)?.let { Captures.CategoryFilter.Only(it.cat) } ?: Captures.CategoryFilter.All,
         )
     }
-    val visible = remember(captures, filter) { Captures.filter(captures, filter) }
+    val visible = remember(captures, filter, tripFilter) {
+        val items = Captures.filter(captures, filter)
+        if (tripFilter == null) items else items.filter { it.tripId.orEmpty() == tripFilter }
+    }
     val sections = remember(visible) { Captures.groupByDay(visible) }
     val counts = remember(captures) {
         val m = mutableMapOf("all" to captures.size, "photo" to 0, "video" to 0)
@@ -216,6 +229,17 @@ fun PhotosScreen(nav: NavHostController, dayFilter: String?, placeFilter: String
                         AnimatedVisibility(searchOpen || query.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                             SearchField(query, { query = it }, autoFocus = searchOpen && query.isEmpty())
                         }
+                        if (selecting && selected.size in 1..6 && captures.none { it.id in selected && it.kind != MediaKind.Photo }) {
+                            GeoChip("Create photo layout", icon = Icons.layers, onClick = { layoutItems = captures.filter { it.id in selected } })
+                        }
+                        if (selecting && selected.isNotEmpty()) GeoChip("Move to trip", icon = Icons.layers, onClick = { filing = true })
+                        if (prefs.trips.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            item { GeoChip("All trips", selected = tripFilter == null, onClick = { tripFilter = null }) }
+                            item { GeoChip("Unfiled", selected = tripFilter == "", onClick = { tripFilter = "" }) }
+                            items(prefs.trips, key = { it.id }) { trip ->
+                                GeoChip(trip.title, selected = tripFilter == trip.id, onClick = { tripFilter = trip.id })
+                            }
+                        }
                         if (place != null) Row { GeoChip("$place · clear", selected = true, icon = Icons.pin, onClick = { place = null }, testTag = "gallery-place-filter") }
                         if (day != null) Row { GeoChip("Day $day · clear", selected = true, icon = Icons.calendar, onClick = { day = null }, testTag = "gallery-day-filter") }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), contentPadding = PaddingValues(horizontal = 0.dp)) {
@@ -266,16 +290,72 @@ fun PhotosScreen(nav: NavHostController, dayFilter: String?, placeFilter: String
                     onCalendar = { nav.navigate(Routes.CALENDAR) },
                     onSettings = { nav.navigate(Routes.SETTINGS) },
                     onEndSelect = { endSelection() },
-                    allSelected = selected.size == visible.size && visible.isNotEmpty(),
-                    onSelectAll = { selected = if (selected.size == visible.size) emptySet() else visible.map { it.id }.toSet() },
-                    onExport = { Share.csv(context, captures.filter { it.id in selected }) },
+                    allSelected = visible.isNotEmpty() && visible.all { it.id in selected },
+                    onSelectAll = { selected = if (visible.all { it.id in selected }) selected - visible.map { it.id }.toSet() else selected + visible.map { it.id } },
+                    onExport = { exportItems = captures.filter { it.id in selected } },
                     onDelete = { confirmDelete = true },
-                    busy = false,
+                    busy = exporting,
                 )
             }
         }
     }
 
+    if (layoutItems.isNotEmpty()) PhotoLayoutEditor(layoutItems, prefs.layoutDraft, { draft -> app.prefs.update { it.copy(layoutDraft = draft) } }, { layoutItems = emptyList() })
+    if (filing) com.geosnap.app.feature.settings.TripPicker(prefs.trips, null, "Move selected captures", { filing = false }) { trip ->
+        if (trip != null) app.prefs.update { it.copy(trips = (it.trips + trip).distinctBy { t -> t.id }) }
+        app.captures.fileUnder(selected, trip?.id)
+        filing = false
+        endSelection()
+    }
+    if (exportItems.isNotEmpty()) {
+        var includeLocation by remember { mutableStateOf(true) }
+        var includeNotes by remember { mutableStateOf(true) }
+        fun exportRecords() = exportItems.map { item ->
+            item.copy(
+                override = if (includeLocation) item.override else com.geosnap.app.core.model.PlaceOverride("hidden", editedAt = Instant.now().toString()),
+                note = if (includeNotes) item.note else "",
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { exportItems = emptyList() },
+            title = { Text("Export ${exportItems.size} captures") },
+            text = { Column {
+                Text("ZIP includes original media with embedded metadata and checksums. Hidden and coordinates-only locations export as records only.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(includeLocation, { includeLocation = it })
+                    Text("Include location and eligible originals")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(includeNotes, { includeNotes = it })
+                    Text("Include notes")
+                }
+            } },
+            confirmButton = {
+                TextButton(onClick = {
+                    val items = exportRecords()
+                    exportItems = emptyList()
+                    exporting = true
+                    scope.launch {
+                        try {
+                            Share.workPackage(context, items)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Toast.makeText(context, e.message ?: "Export failed", Toast.LENGTH_LONG).show()
+                        } finally {
+                            exporting = false
+                        }
+                    }
+                }) { Text("Create ZIP") }
+            },
+            dismissButton = { TextButton(onClick = {
+                val items = exportRecords()
+                exportItems = emptyList()
+                Share.csv(context, items)
+            }) { Text("Share CSV") } },
+        )
+    }
+    if (exporting) androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().statusBarsPadding())
     if (confirmDelete) {
         val n = selected.size
         AlertDialog(
@@ -308,7 +388,7 @@ private fun Header(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 GeoButton(if (allSelected) "None" else "All", onSelectAll, variant = ButtonVariant.Tonal, compact = true, testTag = "gallery-select-all")
-                GeoIconButton(Icons.export, "Export selected as CSV", onExport, variant = IconButtonVariant.Glass, enabled = !busy && selectedCount > 0, testTag = "gallery-export-selected")
+                GeoIconButton(Icons.export, "Export selected captures", onExport, variant = IconButtonVariant.Glass, enabled = !busy && selectedCount > 0, testTag = "gallery-export-selected")
                 GeoIconButton(Icons.trash, "Delete selected", onDelete, variant = IconButtonVariant.Glass, color = c.danger, enabled = !busy && selectedCount > 0, testTag = "gallery-delete-selected")
             }
         } else {

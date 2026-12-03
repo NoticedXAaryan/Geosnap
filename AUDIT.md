@@ -1,5 +1,7 @@
 # GeoSnap release audit — 2026-11-29
 
+The [Android release plan](docs/ANDROID-RELEASE-PLAN.md) tracks the current native Android product. The Expo milestone snapshot below is historical.
+
 ## Automated checks (all run on this machine today)
 
 | Check | Result |

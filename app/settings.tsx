@@ -9,6 +9,7 @@ import { useCaptures } from '@/context/CapturesContext';
 import { useAppLocation } from '@/context/LocationContext';
 import { usePreferences } from '@/context/PreferencesContext';
 import { useStyles, useTheme } from '@/context/ThemeContext';
+import { notify } from '@/lib/notify';
 import { buildStamp } from '@/lib/stamp';
 import { type Palette, radius, spacing } from '@/lib/theme';
 import type { Appearance, CameraAspect, CaptureMode, LibrarySaveMode, OverlayPosition, OverlayStyle, PhotoQuality, Preferences } from '@/lib/types';
@@ -281,6 +282,7 @@ export default function SettingsScreen() {
         </Section>
 
         <Section collapsible icon="info" title="About" summary={`${captures.length} captures · v${Constants.expoConfig?.version ?? '1.0.0'}`} testID="settings-about">
+          <Row icon="external" label="Source repository" value="noticedxaaryan/geosnap · GitHub" onPress={() => void Linking.openURL('https://github.com/noticedxaaryan/geosnap').catch(() => notify('Could not open GitHub', 'Visit github.com/noticedxaaryan/geosnap in your browser.'))} testID="settings-repository" />
           <Row icon="heart" label="Support GeoSnap" value="Optional · GeoSnap is free" onPress={() => router.push('/support')} testID="support-link" />
           <Row label="Captures stored" value={String(captures.length)} />
           <Row label="Version" value={Constants.expoConfig?.version ?? '1.0.0'} last />

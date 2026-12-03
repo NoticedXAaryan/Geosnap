@@ -73,7 +73,7 @@ class LocationRepository(private val context: Context, private val scope: Corout
         _precise.value = fine
         val state = if (fine || coarse) PermissionState.Granted else if (_permission.value == PermissionState.Unknown) PermissionState.Unknown else PermissionState.Denied
         _permission.value = state
-        if (state == PermissionState.Granted && watchers.isNotEmpty()) start()
+        if (state == PermissionState.Granted && watchers.isNotEmpty()) start() else stop()
         return state
     }
 
@@ -89,12 +89,12 @@ class LocationRepository(private val context: Context, private val scope: Corout
     /** Screens that need live location (camera) register while visible. */
     fun setWatching(key: String, on: Boolean) {
         if (on) watchers += key else watchers -= key
-        if (watchers.isEmpty()) stop() else start()
+        if (watchers.isEmpty()) stop() else refreshPermission()
     }
 
     @SuppressLint("MissingPermission")
     private fun start() {
-        if (watching || refreshPermission() != PermissionState.Granted) return
+        if (watching || _permission.value != PermissionState.Granted) return
         watching = true
         _error.value = if (servicesOn()) null else "Location is off"
         // Seed only from a recent, precise fix; an old coarse one is what made places look far off.
@@ -105,7 +105,7 @@ class LocationRepository(private val context: Context, private val scope: Corout
             .setMinUpdateIntervalMillis(500)
             .setWaitForAccurateLocation(true)
             .build()
-        runCatching { fused.requestLocationUpdates(request, callback, Looper.getMainLooper()) }
+        runCatching { fused.requestLocationUpdates(request, callback, Looper.getMainLooper()).addOnFailureListener { startPlatformFallback() } }
             .onFailure { startPlatformFallback() }
     }
 
@@ -122,16 +122,17 @@ class LocationRepository(private val context: Context, private val scope: Corout
     @SuppressLint("MissingPermission")
     private fun startPlatformFallback() {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (!watching || platformListener != null) return
         val l = android.location.LocationListener { handle(it.toFix(), force = false) }
         platformListener = l
         listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { lm.isProviderEnabled(it) }.forEach {
-            lm.requestLocationUpdates(it, 1_000L, 0f, l, Looper.getMainLooper())
+            runCatching { lm.requestLocationUpdates(it, 1_000L, 0f, l, Looper.getMainLooper()) }
         }
     }
 
     private fun servicesOn(): Boolean {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        return runCatching { lm.isLocationEnabled }.getOrDefault(true)
+        return runCatching { androidx.core.location.LocationManagerCompat.isLocationEnabled(lm) }.getOrDefault(true)
     }
 
     private fun handle(next: LocationFix, force: Boolean) {

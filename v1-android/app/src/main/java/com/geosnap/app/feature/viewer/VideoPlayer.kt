@@ -220,7 +220,6 @@ suspend fun trimVideo(context: Context, input: File, output: File, startMs: Long
         .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build())
         .build()
     val t = Transformer.Builder(context)
-        .experimentalSetTrimOptimizationEnabled(true)
         .addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (cont.isActive) cont.resume(true) }
             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { if (cont.isActive) cont.resume(false) }

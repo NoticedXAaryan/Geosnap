@@ -96,12 +96,19 @@ fun SettingsScreen(nav: NavHostController) {
     val p by app.prefs.prefs.collectAsStateWithLifecycle()
     val permission by app.location.permission.collectAsStateWithLifecycle()
     val captures by app.captures.captures.collectAsStateWithLifecycle()
+    var choosingTrip by remember { mutableStateOf(false) }
     val up = app.prefs::update
     val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> app.location.onPermissionResult(r.values.any { it }) }
     LaunchedEffect(p.onlineLookup) { app.location.onlineLookup = p.onlineLookup }
 
     DetailScreen("Settings", onBack = { nav.popBackStack() }, testTag = "settings-screen") {
         Box(Modifier.padding(top = Space.sm, bottom = Space.lg)) { SupportCard { nav.navigate(Routes.SUPPORT) } }
+
+        ListRow("File new captures under", p.trips.find { it.id == p.activeTripId }?.title ?: "Unfiled", icon = Icons.layers, onClick = { choosingTrip = true }, testTag = "settings-active-trip")
+        if (choosingTrip) TripPicker(p.trips, p.activeTripId, "Trip for new captures", { choosingTrip = false }) { trip ->
+            up { old -> old.copy(trips = (old.trips + listOfNotNull(trip)).distinctBy { it.id }, activeTripId = trip?.id) }
+            choosingTrip = false
+        }
 
         Section(collapsible = true, defaultOpen = false, icon = Icons.layers, title = "Start screen", summary = if (p.startScreen == StartScreen.Camera) "Opens the camera" else "Opens Photos", testTag = "settings-start") {
             Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -205,6 +212,7 @@ fun SettingsScreen(nav: NavHostController) {
         }
 
         Section(collapsible = true, icon = Icons.info, title = "About", summary = "${captures.size} captures · v${BuildConfig.VERSION_NAME}", testTag = "settings-about") {
+            ListRow("Source repository", "noticedxaaryan/geosnap · GitHub", icon = Icons.info, onClick = { Share.openUrl(context, "https://github.com/noticedxaaryan/geosnap") }, testTag = "settings-repository")
             ListRow("Export all records", "CSV with places, coordinates, notes", icon = Icons.export, onClick = { if (captures.isNotEmpty()) Share.csv(context, captures) }, testTag = "settings-export")
             ListRow("Captures stored", "${captures.size}")
             ListRow("Version", BuildConfig.VERSION_NAME, last = true)

@@ -1,6 +1,14 @@
 # GeoSnap
 
-Expo Router (**SDK 58**) app for geotagged photos and videos.
+GeoSnap is an Android camera for geotagged photos and videos. The current Android application uses Kotlin, Jetpack Compose and CameraX in `v1-android/`. See the [Android product and release plan](docs/ANDROID-RELEASE-PLAN.md) for feature status, camera benchmarks, export behavior and release gates.
+
+## Build the Android app
+
+From `v1-android/`, run `gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` on Windows, or `./gradlew` with the same tasks on Linux/macOS. Configure the Android SDK first. Install `app/build/outputs/apk/debug/app-debug.apk` with `adb install -r`. Use the established release signing key for distribution.
+
+## Expo SDK 58 app
+
+The remainder of this README describes the earlier Expo implementation.
 
 Free, local-first geotag camera. No account, no subscriptions. Support is an optional link to the developer's website.
 

@@ -17,6 +17,9 @@ import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
+import kotlinx.coroutines.CancellationException
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
@@ -26,6 +29,7 @@ import androidx.camera.core.Preview
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
@@ -53,7 +57,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 /** What the current lens can really do (from CameraCharacteristics). The pro panel only shows these. */
+enum class PhotoProcessing(val mode: Int, val title: String) {
+    Standard(ExtensionMode.NONE, "Standard"), Hdr(ExtensionMode.HDR, "HDR"), Night(ExtensionMode.NIGHT, "Night")
+}
+
 data class CameraCaps(
+    val processingModes: List<PhotoProcessing> = emptyList(),
+    val processing: PhotoProcessing = PhotoProcessing.Standard,
     val minZoom: Float = 1f,
     val maxZoom: Float = 1f,
     val hasFlash: Boolean = false,
@@ -110,6 +120,7 @@ class CameraEngine(private val context: Context) {
         front: Boolean,
         aspect: Rational,
         quality: PhotoQuality,
+        processing: String,
         videoQuality: VideoQuality,
         stabilization: Stabilization,
         flash: FlashMode,
@@ -124,11 +135,17 @@ class CameraEngine(private val context: Context) {
         val selector = if (front && p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         // 9:16 frames come from the 16:9 sensor mode; 3:4 and 1:1 from the full 4:3 sensor.
         val wide = aspect.toFloat() < 0.7f
+        val aspectStrategy = if (wide) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
         val res = ResolutionSelector.Builder()
-            .setAspectRatioStrategy(if (wide) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-            .setAllowedResolutionMode(ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE)
+            .setAspectRatioStrategy(aspectStrategy)
+            .apply {
+                if (quality == PhotoQuality.Max) {
+                    setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                    setAllowedResolutionMode(ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE)
+                }
+            }
             .build()
-        val preview = Preview.Builder().setResolutionSelector(res).build().also { it.surfaceProvider = view.surfaceProvider }
+        val preview = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(aspectStrategy).build()).build().also { it.surfaceProvider = view.surfaceProvider }
         val rotation = view.display?.rotation ?: android.view.Surface.ROTATION_0
         val group = UseCaseGroup.Builder().addUseCase(preview)
         if (mode == CamMode.Photo) {
@@ -154,13 +171,26 @@ class CameraEngine(private val context: Context) {
             group.addUseCase(vc)
         }
         group.setViewPort(ViewPort.Builder(aspect, rotation).setScaleType(ViewPort.FILL_CENTER).build())
-        val cam = runCatching { p.bindToLifecycle(owner, selector, group.build()) }.getOrElse {
+        val useCases = group.build()
+        val manager = if (mode == CamMode.Photo) try {
+            ExtensionsManager.getInstance(context, p)
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { null } else null
+        val modes = PhotoProcessing.entries.filter {
+            it == PhotoProcessing.Standard || manager?.isExtensionAvailable(selector, it.mode) == true
+        }
+        val requested = modes.find { it.name == processing } ?: PhotoProcessing.Standard
+        val enhanced = if (requested == PhotoProcessing.Standard || manager == null) null else runCatching {
+            p.bindToLifecycle(owner, manager.getExtensionEnabledCameraSelector(selector, requested.mode), useCases)
+        }.getOrNull()
+        val cam = enhanced ?: runCatching { p.bindToLifecycle(owner, selector, useCases) }.getOrElse {
             // Some phones can't do the high-res combination; retry with defaults.
             p.unbindAll()
             p.bindToLifecycle(owner, selector, preview, *listOfNotNull(imageCapture, videoCapture).toTypedArray())
         }
         camera = cam
         readCaps(cam)
+        _caps.value = _caps.value.copy(processingModes = modes, processing = if (enhanced != null) requested else PhotoProcessing.Standard)
         cam.cameraInfo.zoomState.observe(owner) { _zoom.value = it.zoomRatio }
         setFlash(flash, mode)
         pro = ProSettings()

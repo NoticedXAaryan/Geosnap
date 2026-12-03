@@ -212,7 +212,10 @@ fun ViewerScreen(nav: NavHostController, id: String) {
                 Modifier.navigationBarsPadding().padding(horizontal = Space.lg).padding(bottom = Space.md).fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp)).background(CameraColors.glass).border(0.5.dp, CameraColors.glassBorder, RoundedCornerShape(28.dp)).padding(vertical = 6.dp),
             ) {
-                Action(Icons.share, "Share", "media-share") { Share.captures(context, listOf(item), stamped = showStamped) }
+                Action(Icons.share, "Share", "media-share") {
+                    if (place.kind == PlaceKind.Hidden) confirmOriginal = true
+                    else Share.captures(context, listOf(item), stamped = showStamped)
+                }
                 Action(Icons.pin, "Place", "media-place") { placeOpen = true }
                 Action(Icons.map, "Details", "media-info") { infoOpen = true }
                 Action(Icons.trash, "Delete", "media-delete") { confirmDelete = true }
@@ -233,7 +236,7 @@ fun ViewerScreen(nav: NavHostController, id: String) {
         onClose = { infoOpen = false },
         onChangePlace = { infoOpen = false; placeOpen = true },
         onLookup = ::lookup,
-        onShareOriginal = { if (item.fix != null && place.kind == PlaceKind.Hidden) confirmOriginal = true else Share.captures(context, listOf(item), stamped = false) },
+        onShareOriginal = { if (place.kind == PlaceKind.Hidden) confirmOriginal = true else Share.captures(context, listOf(item), stamped = false) },
     )
     if (placeOpen) PlaceEditorSheet(
         capture = item,
@@ -259,8 +262,8 @@ fun ViewerScreen(nav: NavHostController, id: String) {
     )
     if (confirmOriginal) AlertDialog(
         onDismissRequest = { confirmOriginal = false },
-        title = { Text("Original contains location", style = Geo.t.title) },
-        text = { Text("You hid this location, but the original file still has GPS data in it. Share the stamped copy to keep it private.", style = Geo.t.body) },
+        title = { Text("Share original file?", style = Geo.t.title) },
+        text = { Text("The original may contain embedded GPS data. For a location-free photo, select it in Photos and create a photo layout with place and notes turned off.", style = Geo.t.body) },
         confirmButton = { TextButton(onClick = { confirmOriginal = false; Share.captures(context, listOf(item), stamped = false) }) { Text("Share anyway", color = Geo.c.text) } },
         dismissButton = { TextButton(onClick = { confirmOriginal = false }) { Text("Cancel", color = Geo.c.text) } },
         containerColor = Geo.c.surface,

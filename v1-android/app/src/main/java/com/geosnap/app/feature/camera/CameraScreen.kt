@@ -258,15 +258,17 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     val ratio = when (aspect) { CameraAspect.Full -> 4f / 3f; CameraAspect.Wide -> 16f / 9f; CameraAspect.Square -> 1f }
     val rational = when (aspect) { CameraAspect.Full -> Rational(3, 4); CameraAspect.Wide -> Rational(9, 16); CameraAspect.Square -> Rational(1, 1) }
 
-    LaunchedEffect(mode, front, aspect, p.photoQuality, p.videoQuality, p.stabilization) {
+    LaunchedEffect(mode, front, aspect, p.photoQuality, p.photoProcessing, p.videoQuality, p.stabilization) {
         runCatching {
-            engine.bind(owner, previewView, mode, front, rational, p.photoQuality, p.videoQuality, p.stabilization, p.flashMode)
-        }.onFailure { error = "Camera could not start. Close other camera apps and try again." }
+            engine.bind(owner, previewView, mode, front, rational, p.photoQuality, p.photoProcessing, p.videoQuality, p.stabilization, p.flashMode)
+            proSettings = ProSettings()
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = "Camera could not start. Close other camera apps and try again." }
     }
     LaunchedEffect(p.flashMode, mode, ready) { if (ready) engine.setFlash(p.flashMode, mode) }
 
     fun takePhoto() {
         if (busy) return
+        val tripId = p.activeTripId
         val snap = snapshotAtShutter(fix, place, permission)
         val id = CaptureSaver.newCaptureId()
         val file = app.saver.newFile(id, MediaKind.Photo)
@@ -281,7 +283,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
             busy = false
             if (ok) {
                 if (p.haptics) feedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                app.saver.onCaptured(id, MediaKind.Photo, file, snap)
+                app.saver.onCaptured(id, MediaKind.Photo, file, snap, tripId = tripId)
             } else error = "Capture failed. Try again."
         }
     }
@@ -292,12 +294,13 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
             micLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
+        val tripId = p.activeTripId
         val snap = snapshotAtShutter(fix, place, permission)
         val id = CaptureSaver.newCaptureId()
         val file = app.saver.newFile(id, MediaKind.Video)
         val started = engine.startRecording(file, snap.fix, p.recordAudio) { ok, dur ->
             recording = false
-            if (ok) app.saver.onCaptured(id, MediaKind.Video, file, snap, dur) else { file.delete(); error = "Recording failed." }
+            if (ok) app.saver.onCaptured(id, MediaKind.Video, file, snap, dur, tripId) else { file.delete(); error = "Recording failed." }
         }
         if (started) { recording = true; recordingStart = System.currentTimeMillis(); captureKey++ }
     }
@@ -698,6 +701,11 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
             .padding(Space.lg).heightIn(max = 520.dp).verticalScroll(rememberScrollState()).testTag("camera-pro-panel"),
         verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
+        if (mode == CamMode.Photo && caps.processingModes.size > 1) PanelRow("Camera processing") {
+            Seg(caps.processingModes.map { it.name to it.title }, caps.processing.name, testTag = "camera-processing") { choice ->
+                app.prefs.update { it.copy(photoProcessing = choice) }
+            }
+        }
         val linear = if (caps.maxZoom > caps.minZoom) ((zoom - caps.minZoom) / (caps.maxZoom - caps.minZoom)).coerceIn(0f, 1f) else 0f
         PanelRow("Zoom", formatZoom(zoom)) { CamSlider(linear, onLinearZoom, testTag = "zoom-slider") }
         if (caps.evRange.last > caps.evRange.first) {
@@ -708,7 +716,7 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
                 }, testTag = "ev-slider")
             }
         }
-        if (caps.manualSensor && caps.isoRange != null) {
+        if (caps.processing == PhotoProcessing.Standard && caps.manualSensor && caps.isoRange != null) {
             val r = caps.isoRange
             PanelRow("ISO", pro.iso?.toString() ?: "Auto") {
                 AutoOr(pro.iso != null, onAuto = { onPro(pro.copy(iso = null)) }, onManual = { onPro(pro.copy(iso = (r.first * 2).coerceIn(r.first, r.last))) }) {
@@ -717,7 +725,7 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
                 }
             }
         }
-        if (caps.manualSensor && caps.exposureRangeNs != null) {
+        if (caps.processing == PhotoProcessing.Standard && caps.manualSensor && caps.exposureRangeNs != null) {
             val speeds = SHUTTER_SPEEDS.filter { (it * 1e9).toLong() in caps.exposureRangeNs }
             if (speeds.size > 1) {
                 val current = pro.exposureNs?.let { ns -> speeds.minBy { kotlin.math.abs(it * 1e9 - ns) } }
@@ -729,7 +737,7 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
                 }
             }
         }
-        if (caps.minFocusDistance > 0f) {
+        if (caps.processing == PhotoProcessing.Standard && caps.minFocusDistance > 0f) {
             PanelRow("Focus", pro.focusDiopters?.let { if (it < 0.05f) "∞" else "%.2f m".format(1f / it) } ?: "Auto") {
                 AutoOr(pro.focusDiopters != null, onAuto = { onPro(pro.copy(focusDiopters = null)) }, onManual = { onPro(pro.copy(focusDiopters = 0f)) }) {
                     // Left = near, right = far (infinity).
@@ -744,7 +752,7 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
             android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_INCANDESCENT to "Bulb",
             android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT to "Tube",
         ).filter { it.first in caps.awbModes }
-        if (wb.size > 1) PanelRow("White balance") { Seg(wb.map { it.first.toString() to it.second }, pro.awbMode.toString(), testTag = "wb") { onPro(pro.copy(awbMode = it.toInt())) } }
+        if (caps.processing == PhotoProcessing.Standard && wb.size > 1) PanelRow("White balance") { Seg(wb.map { it.first.toString() to it.second }, pro.awbMode.toString(), testTag = "wb") { onPro(pro.copy(awbMode = it.toInt())) } }
         if (mode == CamMode.Photo) {
             PanelRow("Quality") { Seg(listOf("max" to "Best", "balanced" to "Smaller files"), if (p.photoQuality == PhotoQuality.Max) "max" else "balanced", testTag = "photo-quality") { v -> app.prefs.update { it.copy(photoQuality = if (v == "max") PhotoQuality.Max else PhotoQuality.Balanced) } } }
         } else {

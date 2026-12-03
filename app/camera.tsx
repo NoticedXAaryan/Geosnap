@@ -378,7 +378,7 @@ export default function CameraScreen() {
             ratio={aspect}
             pictureSize={mode === 'photo' ? pictureSize : undefined}
             zoom={useUltraWide ? 0 : zoom}
-            autofocus={focusLocked ? 'off' : 'on'}
+            autofocus={focusLocked ? 'on' : 'off'}
             mirror={facing === 'front' && p.mirrorFront}
             selectedLens={facing === 'back' ? lens : undefined}
             videoQuality={p.videoQuality}

@@ -81,7 +81,7 @@ object Captures {
     }
 
     fun groupByDay(list: List<Capture>, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): List<DaySection> {
-        val today = LocalDate.ofInstant(now, zone)
+        val today = now.atZone(zone).toLocalDate()
         val todayKey = today.toString()
         val yesterdayKey = today.minusDays(1).toString()
         val map = LinkedHashMap<String, MutableList<Capture>>()

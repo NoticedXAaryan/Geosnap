@@ -94,6 +94,7 @@ data class Capture(
     val fixAgeMs: Long? = null,
     val place: ResolvedPlace? = null,
     val override: PlaceOverride? = null,
+    val tripId: String? = null,
     val note: String = "",
     /** Category key ("site", "meeting", …) or null. */
     val category: String? = null,
@@ -127,7 +128,13 @@ data class Capture(
 @Serializable enum class StartScreen { @SerialName("photos") Photos, @SerialName("camera") Camera }
 
 @Serializable
+data class Trip(val id: String, val title: String)
+
+@Serializable
 data class Preferences(
+    val trips: List<Trip> = emptyList(),
+    val layoutDraft: com.geosnap.app.core.media.PhotoLayoutDraft? = null,
+    val activeTripId: String? = null,
     val onboardingComplete: Boolean = false,
     val appearance: Appearance = Appearance.Dark,
     val cameraGrid: Boolean = false,
@@ -147,6 +154,7 @@ data class Preferences(
     /** v0 "openCameraOnLaunch", read on import; v1 uses startScreen. */
     val openCameraOnLaunch: Boolean = false,
     val startScreen: StartScreen = StartScreen.Photos,
+    val photoProcessing: String = "Standard",
     val photoQuality: PhotoQuality = PhotoQuality.Max,
     val mapStyle: MapStyle = MapStyle.Standard,
     val coordFormat: CoordFormat = CoordFormat.Decimal,
