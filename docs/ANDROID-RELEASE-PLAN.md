@@ -16,6 +16,14 @@ The Android build now supports active trips, batch filing, editable photo layout
 | Work exports | CSV, or ZIP with CSV, JSON manifest and eligible original files. The manifest maps IDs to numbered files and includes byte counts and SHA-256. ZIP construction streams files on a background thread. | Long-press a gallery item, select the records and tap Export. Choose location and notes, then **Share CSV** or **Create ZIP**. |
 | Transparency | Settings exposes the source repository and retains optional support. | Open **Settings → About → Source repository**. |
 
+## Verification on 3 December 2026
+
+- The debug APK built and installed on an API 34 emulator. With permissions already granted, the camera opened and saved a simulated photo, a stamped JPEG and a gallery record. The record survived a cold restart.
+- Android opened its share sheet for a postcard JPEG and a work ZIP. The archived original matched the saved camera file byte for byte and its SHA-256 matched the manifest. A second ZIP with location and notes disabled contained only the CSV and manifest. Address, place label, coordinates and notes were empty in the CSV.
+- All 33 Android unit tests passed. Android lint reported 0 errors and 29 warnings. The Expo compatibility project passed its typecheck and all 91 unit tests.
+- No physical handset participated. Lens-specific HDR/Night behavior, real low-light detail, sustained capture speed and stock-camera comparisons remain field-test gates.
+- The GitHub repository is private. The Settings link works for GitHub accounts with repository access.
+
 ## Image quality acceptance
 
 The immutable original is the reference for optical quality. Stamped images use a separate JPEG pipeline with a 4096-pixel long-edge cap. Photo layouts are 1440 pixels wide. The original in a work package retains its source bytes.
