@@ -1,0 +1,45 @@
+package com.geosnap.app
+
+import android.app.Application
+import com.geosnap.app.core.data.CaptureRepository
+import com.geosnap.app.core.data.PreferencesRepository
+import com.geosnap.app.core.geo.Http
+import com.geosnap.app.core.geo.PlaceLookup
+import com.geosnap.app.core.geo.WeatherClient
+import com.geosnap.app.core.location.LocationRepository
+import com.geosnap.app.core.logic.Tiles
+import com.geosnap.app.core.media.CaptureSaver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.osmdroid.config.Configuration
+import java.io.File
+
+/** Manual dependency container: one instance of each service for the whole app. */
+class AppContainer(app: Application) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val http = Http(app)
+    val prefs = PreferencesRepository(app, scope)
+    val captures = CaptureRepository(app, scope)
+    val placeLookup = PlaceLookup(app, http)
+    val weather = WeatherClient(http)
+    val location = LocationRepository(app, scope, placeLookup)
+    val saver = CaptureSaver(app, scope, captures, prefs, location, weather, http)
+}
+
+class GeoSnapApplication : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        Configuration.getInstance().apply {
+            userAgentValue = Tiles.USER_AGENT
+            osmdroidBasePath = File(cacheDir, "osmdroid")
+            osmdroidTileCache = File(cacheDir, "osmdroid/tiles")
+            tileFileSystemCacheMaxBytes = 120L * 1024 * 1024
+        }
+        container = AppContainer(this)
+        container.saver.resumePending()
+    }
+}

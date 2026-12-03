@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "id": "place-caption",
+      "name": "Place caption",
+      "purpose": "An everyday photo or trip highlight with a quiet location label.",
+      "width": 1200, "height": 1500, "photoSlots": 1,
+      "layout": "full-photo-bottom-stamp", "defaultStamp": "pill",
+      "defaultFields": ["place", "localDate"]
+    },
+    {
+      "id": "postcard",
+      "name": "Postcard",
+      "purpose": "An editorial portrait with a paper margin and a personal caption.",
+      "width": 1200, "height": 1500, "photoSlots": 1,
+      "layout": "inset-photo-caption-below", "defaultStamp": "minimal",
+      "defaultFields": ["title", "place", "localDate"]
+    },
+    {
+      "id": "photo-strip",
+      "name": "Photo strip",
+      "purpose": "A sequence of up to three captures from a trip, meeting, or inspection.",
+      "width": 1200, "height": 1800, "photoSlots": 3,
+      "layout": "stacked-frames", "defaultStamp": "compact",
+      "defaultFields": ["title", "place", "localDate"]
+    },
+    {
+      "id": "field-record",
+      "name": "Field record",
+      "purpose": "A photo with a clear label, capture time, and location details for work.",
+      "width": 1200, "height": 1500, "photoSlots": 1,
+      "layout": "photo-record-below", "defaultStamp": "card",
+      "defaultFields": ["project", "place", "address", "capturedAt", "coordinates", "accuracy", "locationStatus", "notes"]
+    },
+    {
+      "id": "inspection-pair",
+      "name": "Before and after",
+      "purpose": "Compare two photos and preserve the capture details for each.",
+      "width": 1600, "height": 1200, "photoSlots": 2,
+      "layout": "two-column-record", "defaultStamp": "compact",
+      "defaultFields": ["title", "place", "capturedAt", "locationStatus", "notes"]
+    },
+    {
+      "id": "trip-contact-sheet",
+      "name": "Trip contact sheet",
+      "purpose": "An at-a-glance summary of up to six trip or project photos.",
+      "width": 1600, "height": 1600, "photoSlots": 6,
+      "layout": "two-column-three-row", "defaultStamp": "compact",
+      "defaultFields": ["project", "localDate", "place"]
+    }
+  ],
+  "editable": ["theme", "aspectRatio", "slots", "crop", "photoOrder", "title", "caption", "notes", "stampStyle", "stampAnchor", "visibleFields", "placeDisplayLabel", "locationPrivacy"],
+  "sourceOnly": ["originalMedia", "originalCapturedAt", "originalCoordinates", "originalAccuracy", "originalLocationSource"]
+}

@@ -1,0 +1,13 @@
+{
+  "svgMasters": 50,
+  "pngExports": 53,
+  "contrastRatios": {
+    "mint on midnight": 10.83,
+    "blue on midnight": 6.02,
+    "paper on midnight": 17.81,
+    "muted on midnight": 7.82
+  },
+  "validation": "passed",
+  "appTypecheck": "Blocked by existing components/ExternalLink.tsx:11 typed route mismatch.",
+  "appLint": "No existing ESLint configuration or installed ESLint; Expo lint requires setup."
+}

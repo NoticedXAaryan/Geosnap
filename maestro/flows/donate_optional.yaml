@@ -1,0 +1,33 @@
+appId: com.geosnap.app
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    when:
+      visible:
+        id: onboarding-screen
+    commands:
+      - tapOn:
+          id: onboarding-skip
+- extendedWaitUntil:
+    visible:
+      id: gallery-screen
+    timeout: 20000
+- tapOn:
+    id: open-settings
+- assertVisible:
+    id: settings-screen
+# Support lives in the collapsible About section and never blocks anything.
+- scrollUntilVisible:
+    element:
+      id: settings-about-toggle
+- tapOn:
+    id: settings-about-toggle
+- tapOn:
+    id: support-link
+- assertVisible:
+    id: support-screen
+- back
+- back
+- assertVisible:
+    id: gallery-screen

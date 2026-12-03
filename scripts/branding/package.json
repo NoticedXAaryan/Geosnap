@@ -1,0 +1,7 @@
+{
+  "name": "geosnap-brand-tools",
+  "private": true,
+  "packageManager": "pnpm@11.5.0",
+  "scripts": { "render": "node render.cjs" },
+  "dependencies": { "@resvg/resvg-js": "2.6.2" }
+}

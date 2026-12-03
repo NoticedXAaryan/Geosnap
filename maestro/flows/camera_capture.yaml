@@ -1,0 +1,39 @@
+appId: com.geosnap.app
+---
+# Take a photo and confirm it lands in Photos with no forms in between.
+- launchApp
+- runFlow:
+    when:
+      visible:
+        id: onboarding-screen
+    commands:
+      - tapOn:
+          id: onboarding-skip
+- extendedWaitUntil:
+    visible:
+      id: gallery-screen
+    timeout: 20000
+- tapOn:
+    id: open-camera
+- runFlow:
+    when:
+      visible: 'While using the app|Only this time|Allow'
+    commands:
+      - tapOn: 'While using the app|Only this time|Allow'
+- extendedWaitUntil:
+    visible:
+      id: shutter-button
+    timeout: 15000
+- tapOn:
+    id: shutter-button
+- waitForAnimationToEnd
+- tapOn:
+    id: camera-settings
+- assertVisible:
+    id: camera-pro-panel
+- tapOn:
+    id: camera-settings
+- tapOn:
+    id: camera-back-tab
+- assertVisible:
+    id: recent-drawer

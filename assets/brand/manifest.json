@@ -1,0 +1,483 @@
+{
+  "brand": "GeoSnap",
+  "version": 1,
+  "assetCount": 50,
+  "assets": [
+    {
+      "name": "symbol",
+      "group": "logos",
+      "width": 96,
+      "height": 96,
+      "svg": "logos/symbol.svg",
+      "background": null,
+      "note": "Primary symbol; minimum 24 px; use compact pin below 24 px."
+    },
+    {
+      "name": "symbol-ink",
+      "group": "logos",
+      "width": 96,
+      "height": 96,
+      "svg": "logos/symbol-ink.svg",
+      "background": null,
+      "note": ""
+    },
+    {
+      "name": "symbol-white",
+      "group": "logos",
+      "width": 96,
+      "height": 96,
+      "svg": "logos/symbol-white.svg",
+      "background": null,
+      "note": ""
+    },
+    {
+      "name": "wordmark",
+      "group": "logos",
+      "width": 420,
+      "height": 100,
+      "svg": "logos/wordmark.svg",
+      "background": null,
+      "note": ""
+    },
+    {
+      "name": "lockup-light",
+      "group": "logos",
+      "width": 560,
+      "height": 144,
+      "svg": "logos/lockup-light.svg",
+      "background": null,
+      "note": ""
+    },
+    {
+      "name": "lockup-dark",
+      "group": "logos",
+      "width": 560,
+      "height": 144,
+      "svg": "logos/lockup-dark.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "lockup-stacked",
+      "group": "logos",
+      "width": 320,
+      "height": 280,
+      "svg": "logos/lockup-stacked.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "app-icon",
+      "group": "app",
+      "width": 1024,
+      "height": 1024,
+      "svg": "app/app-icon.svg",
+      "background": "#0B0F1A",
+      "note": "Square opaque store artwork; platform applies the corner mask."
+    },
+    {
+      "name": "adaptive-foreground",
+      "group": "app",
+      "width": 1080,
+      "height": 1080,
+      "svg": "app/adaptive-foreground.svg",
+      "background": null,
+      "note": "Central 54/108 dp artwork stays inside the circular 66 dp safe area."
+    },
+    {
+      "name": "adaptive-background",
+      "group": "app",
+      "width": 1080,
+      "height": 1080,
+      "svg": "app/adaptive-background.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "adaptive-monochrome",
+      "group": "app",
+      "width": 1080,
+      "height": 1080,
+      "svg": "app/adaptive-monochrome.svg",
+      "background": null,
+      "note": ""
+    },
+    {
+      "name": "splash-symbol",
+      "group": "app",
+      "width": 288,
+      "height": 288,
+      "svg": "app/splash-symbol.svg",
+      "background": null,
+      "note": "Transparent symbol; pair with navy splash background."
+    },
+    {
+      "name": "apple-touch-icon",
+      "group": "app",
+      "width": 180,
+      "height": 180,
+      "svg": "app/apple-touch-icon.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "favicon",
+      "group": "app",
+      "width": 32,
+      "height": 32,
+      "svg": "app/favicon.svg",
+      "background": "#0B0F1A",
+      "note": "Simplified pin for small browser tabs."
+    },
+    {
+      "name": "pwa-icon",
+      "group": "app",
+      "width": 512,
+      "height": 512,
+      "svg": "app/pwa-icon.svg",
+      "background": "#0B0F1A",
+      "note": "Maskable artwork inside central 80% safe circle."
+    },
+    {
+      "name": "camera",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/camera.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "video",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/video.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "location",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/location.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "gallery",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/gallery.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "map",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/map.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "compass",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/compass.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "crosshair",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/crosshair.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "shutter",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/shutter.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "flash",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/flash.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "flip-camera",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/flip-camera.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "timer",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/timer.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "grid",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/grid.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "layers",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/layers.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "coordinates",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/coordinates.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "route",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/route.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "altitude",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/altitude.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "timestamp",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/timestamp.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "save",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/save.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "share",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/share.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "settings",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/settings.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "support",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/support.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "shield",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/shield.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "search",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/search.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "delete",
+      "group": "icons",
+      "width": 24,
+      "height": 24,
+      "svg": "icons/delete.svg",
+      "background": null,
+      "note": "24 px grid, 1.75 px stroke; recolor stroke for light surfaces. Use a 44 pt / 48 dp touch target."
+    },
+    {
+      "name": "map-pin",
+      "group": "graphics",
+      "width": 96,
+      "height": 120,
+      "svg": "graphics/map-pin.svg",
+      "background": null,
+      "note": ""
+    },
+    {
+      "name": "capture-stamp",
+      "group": "graphics",
+      "width": 440,
+      "height": 140,
+      "svg": "graphics/capture-stamp.svg",
+      "background": "#0B0F1A",
+      "note": "Sample coordinates are decorative; replace with actual capture data."
+    },
+    {
+      "name": "map-route",
+      "group": "graphics",
+      "width": 600,
+      "height": 400,
+      "svg": "graphics/map-route.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "first-capture",
+      "group": "graphics",
+      "width": 400,
+      "height": 320,
+      "svg": "graphics/first-capture.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "empty-gallery",
+      "group": "graphics",
+      "width": 400,
+      "height": 300,
+      "svg": "graphics/empty-gallery.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "contour-pattern",
+      "group": "patterns",
+      "width": 720,
+      "height": 720,
+      "svg": "patterns/contour-pattern.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "survey-grid",
+      "group": "patterns",
+      "width": 720,
+      "height": 480,
+      "svg": "patterns/survey-grid.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "social-avatar",
+      "group": "social",
+      "width": 800,
+      "height": 800,
+      "svg": "social/social-avatar.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "social-link-card",
+      "group": "social",
+      "width": 1200,
+      "height": 630,
+      "svg": "social/social-link-card.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "social-square",
+      "group": "social",
+      "width": 1080,
+      "height": 1080,
+      "svg": "social/social-square.svg",
+      "background": "#0B0F1A",
+      "note": ""
+    },
+    {
+      "name": "social-story",
+      "group": "social",
+      "width": 1080,
+      "height": 1920,
+      "svg": "social/social-story.svg",
+      "background": "#0B0F1A",
+      "note": "Keep essential content within y=250..1670 for platform overlays."
+    }
+  ],
+  "fonts": [
+    {
+      "file": "Manrope-400.ttf",
+      "sha256": "6ec2fed1a2ef79d31e85e0bd34a0eb819e6e31cf1eeb21f4aae1c2b8339fc665"
+    },
+    {
+      "file": "Manrope-600.ttf",
+      "sha256": "fdc4bb1e3e7e836e673c3df8fc00b2886d037bcc16ce4bd6c3e0473d83fce384"
+    },
+    {
+      "file": "Manrope-Variable.ttf",
+      "sha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6"
+    },
+    {
+      "file": "Sora-600.ttf",
+      "sha256": "38d582c11f593021909a8b825b8d1474fab047e6248ab3c3159465d74020e935"
+    },
+    {
+      "file": "Sora-Variable.ttf",
+      "sha256": "84ff7096ae3ec6c8be47d906d1a0ba4de7f2ce78c615275c77301964a316e16c"
+    },
+    {
+      "file": "SpaceMono-Regular.ttf",
+      "sha256": "95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18"
+    }
+  ]
+}

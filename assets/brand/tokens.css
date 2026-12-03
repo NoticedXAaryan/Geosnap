@@ -1,0 +1,13 @@
+:root {
+  --geo-navy: #0B0F1A;
+  --geo-surface: #141A29;
+  --geo-mint: #3DDC97;
+  --geo-blue: #588CFF;
+  --geo-white: #F4F7FB;
+  --geo-muted: #9AA6BF;
+  --geo-danger: #FF6B6B;
+}
+@font-face { font-family: "Sora"; src: url("fonts/Sora-600.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("fonts/Manrope-400.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("fonts/Manrope-600.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url("fonts/SpaceMono-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }

@@ -1,0 +1,38 @@
+appId: com.geosnap.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: onboarding-screen
+    timeout: 15000
+- assertVisible:
+    id: onboarding-brand
+- tapOn:
+    id: onboarding-next
+- tapOn:
+    id: onboarding-next
+- tapOn:
+    id: onboarding-enable-location
+# The phone asks for camera, location, microphone and photos in turn; accept each prompt that appears.
+- repeat:
+    times: 4
+    commands:
+      - runFlow:
+          when:
+            visible: 'While using the app|Only this time|Allow'
+          commands:
+            - tapOn: 'While using the app|Only this time|Allow'
+- runFlow:
+    when:
+      visible:
+        id: permissions-screen
+    commands:
+      - assertVisible:
+          id: permissions-continue
+      - tapOn:
+          id: permissions-continue
+- extendedWaitUntil:
+    visible:
+      id: gallery-screen
+    timeout: 20000

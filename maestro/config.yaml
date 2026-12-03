@@ -1,0 +1,4 @@
+# Maestro project config for GeoSnap
+# Docs: https://docs.maestro.dev
+appId: com.geosnap.app
+name: GeoSnap

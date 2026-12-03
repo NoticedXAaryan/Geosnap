@@ -1,0 +1,47 @@
+appId: com.geosnap.app
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    when:
+      visible:
+        id: onboarding-screen
+    commands:
+      - tapOn:
+          id: onboarding-skip
+# Photos is home; the camera orb sits in the middle of the bar.
+- extendedWaitUntil:
+    visible:
+      id: gallery-screen
+    timeout: 20000
+- tapOn:
+    id: open-camera
+- runFlow:
+    when:
+      visible: 'While using the app|Only this time|Allow'
+    commands:
+      - tapOn: 'While using the app|Only this time|Allow'
+- extendedWaitUntil:
+    visible:
+      id: camera-screen
+    timeout: 10000
+- tapOn:
+    id: camera-close
+- assertVisible:
+    id: gallery-screen
+- tapOn:
+    id: tab-map
+- assertVisible:
+    id: map-screen
+- tapOn:
+    id: tab-index
+- tapOn:
+    id: open-calendar
+- assertVisible:
+    id: calendar-screen
+- tapOn:
+    id: calendar-close
+- tapOn:
+    id: open-settings
+- assertVisible:
+    id: settings-screen

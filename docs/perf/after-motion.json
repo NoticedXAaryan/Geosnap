@@ -1,0 +1,213 @@
+{
+  "capturedAt": "2026-11-29T10:00:37.622Z",
+  "note": "After the liquid glass / motion pass (dev bundle).",
+  "screens": {
+    "Onboarding": {
+      "ttfb": 5,
+      "domReady": 339,
+      "load": 341,
+      "lcp": 712,
+      "cls": 0,
+      "requests": 20,
+      "kb": 5447
+    },
+    "Permissions · second chance": {
+      "ttfb": 5,
+      "domReady": 307,
+      "load": 308,
+      "lcp": 536,
+      "cls": 0.034,
+      "requests": 7,
+      "kb": 2084
+    },
+    "Photos · empty": {
+      "ttfb": 4,
+      "domReady": 311,
+      "load": 312,
+      "lcp": 552,
+      "cls": 0,
+      "requests": 8,
+      "kb": 3795
+    },
+    "Photos · home": {
+      "ttfb": 4,
+      "domReady": 339,
+      "load": 340,
+      "lcp": 832,
+      "cls": 0,
+      "requests": 10,
+      "kb": 9310
+    },
+    "Photos · select mode": {
+      "ttfb": 6,
+      "domReady": 224,
+      "load": 225,
+      "lcp": 584,
+      "cls": 0,
+      "requests": 10,
+      "kb": 9310
+    },
+    "Camera · photo": {
+      "ttfb": 5,
+      "domReady": 226,
+      "load": 226,
+      "lcp": 1156,
+      "cls": 0.001,
+      "requests": 18,
+      "kb": 4727
+    },
+    "Camera · video": {
+      "ttfb": 5,
+      "domReady": 229,
+      "load": 230,
+      "lcp": 432,
+      "cls": 0,
+      "requests": 27,
+      "kb": 4727
+    },
+    "Camera · 2x zoom": {
+      "ttfb": 5,
+      "domReady": 206,
+      "load": 206,
+      "lcp": 420,
+      "cls": 0,
+      "requests": 18,
+      "kb": 4727
+    },
+    "Camera · settings sheet": {
+      "ttfb": 4,
+      "domReady": 203,
+      "load": 204,
+      "lcp": 400,
+      "cls": 0.001,
+      "requests": 18,
+      "kb": 4727
+    },
+    "Camera · no permission": {
+      "ttfb": 6,
+      "domReady": 248,
+      "load": 249,
+      "lcp": 404,
+      "cls": 0,
+      "requests": 8,
+      "kb": 4021
+    },
+    "Photo viewer": {
+      "ttfb": 4,
+      "domReady": 230,
+      "load": 230,
+      "lcp": 448,
+      "cls": 0,
+      "requests": 18,
+      "kb": 7092
+    },
+    "Photo · map and details": {
+      "ttfb": 5,
+      "domReady": 222,
+      "load": 222,
+      "lcp": 420,
+      "cls": 0,
+      "requests": 19,
+      "kb": 7092
+    },
+    "Photo · change place": {
+      "ttfb": 4,
+      "domReady": 205,
+      "load": 206,
+      "lcp": 388,
+      "cls": 0,
+      "requests": 18,
+      "kb": 7092
+    },
+    "Photo · no GPS": {
+      "ttfb": 5,
+      "domReady": 211,
+      "load": 212,
+      "lcp": 400,
+      "cls": 0,
+      "requests": 10,
+      "kb": 9310
+    },
+    "Places": {
+      "ttfb": 7,
+      "domReady": 242,
+      "load": 243,
+      "lcp": 400,
+      "cls": 0,
+      "requests": 11,
+      "kb": 9321
+    },
+    "Settings": {
+      "ttfb": 4,
+      "domReady": 225,
+      "load": 226,
+      "lcp": 408,
+      "cls": 0,
+      "requests": 17,
+      "kb": 2084
+    },
+    "Permissions": {
+      "ttfb": 5,
+      "domReady": 241,
+      "load": 241,
+      "lcp": 364,
+      "cls": 0,
+      "requests": 7,
+      "kb": 2084
+    },
+    "Support": {
+      "ttfb": 5,
+      "domReady": 221,
+      "load": 221,
+      "lcp": 352,
+      "cls": 0,
+      "requests": 9,
+      "kb": 2096
+    },
+    "Photos · one day": {
+      "ttfb": 6,
+      "domReady": 234,
+      "load": 235,
+      "lcp": 568,
+      "cls": 0,
+      "requests": 9,
+      "kb": 7092
+    },
+    "Calendar": {
+      "ttfb": 4,
+      "domReady": 242,
+      "load": 243,
+      "lcp": 428,
+      "cls": 0,
+      "requests": 10,
+      "kb": 9310
+    },
+    "Calendar · empty": {
+      "ttfb": 5,
+      "domReady": 219,
+      "load": 221,
+      "lcp": 356,
+      "cls": 0,
+      "requests": 7,
+      "kb": 2084
+    },
+    "Onboarding · page 3 (permissions)": {
+      "ttfb": 4,
+      "domReady": 222,
+      "load": 222,
+      "lcp": 372,
+      "cls": 0,
+      "requests": 26,
+      "kb": 5447
+    },
+    "Camera · square 1:1": {
+      "ttfb": 7,
+      "domReady": 216,
+      "load": 217,
+      "lcp": 412,
+      "cls": 0.001,
+      "requests": 18,
+      "kb": 4727
+    }
+  }
+}

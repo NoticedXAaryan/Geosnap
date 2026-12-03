@@ -1,0 +1,213 @@
+{
+  "capturedAt": "2026-11-29T09:24:00.221Z",
+  "note": "Clear View phone captures, dev bundle on Metro (unminified). Before the liquid glass / motion pass.",
+  "screens": {
+    "Onboarding": {
+      "ttfb": 22,
+      "domReady": 570,
+      "load": 571,
+      "lcp": 932,
+      "cls": 0,
+      "requests": 11,
+      "kb": 5307
+    },
+    "Permissions · second chance": {
+      "ttfb": 11,
+      "domReady": 484,
+      "load": 485,
+      "lcp": 712,
+      "cls": 0.034,
+      "requests": 7,
+      "kb": 1944
+    },
+    "Photos · empty": {
+      "ttfb": 10,
+      "domReady": 408,
+      "load": 409,
+      "lcp": 640,
+      "cls": 0.002,
+      "requests": 8,
+      "kb": 3655
+    },
+    "Photos · home": {
+      "ttfb": 9,
+      "domReady": 416,
+      "load": 418,
+      "lcp": 860,
+      "cls": 0.001,
+      "requests": 10,
+      "kb": 9169
+    },
+    "Photos · select mode": {
+      "ttfb": 8,
+      "domReady": 361,
+      "load": 362,
+      "lcp": 764,
+      "cls": 0.001,
+      "requests": 10,
+      "kb": 9169
+    },
+    "Camera · photo": {
+      "ttfb": 30,
+      "domReady": 450,
+      "load": 454,
+      "lcp": 764,
+      "cls": 0.01,
+      "requests": 8,
+      "kb": 4587
+    },
+    "Camera · video": {
+      "ttfb": 10,
+      "domReady": 343,
+      "load": 345,
+      "lcp": 628,
+      "cls": 0.01,
+      "requests": 8,
+      "kb": 4587
+    },
+    "Camera · 2x zoom": {
+      "ttfb": 7,
+      "domReady": 495,
+      "load": 496,
+      "lcp": 720,
+      "cls": 0.01,
+      "requests": 18,
+      "kb": 4587
+    },
+    "Camera · settings sheet": {
+      "ttfb": 10,
+      "domReady": 438,
+      "load": 440,
+      "lcp": 5516,
+      "cls": 0.009,
+      "requests": 18,
+      "kb": 4587
+    },
+    "Camera · no permission": {
+      "ttfb": 10,
+      "domReady": 384,
+      "load": 385,
+      "lcp": 604,
+      "cls": 0,
+      "requests": 8,
+      "kb": 3881
+    },
+    "Photo viewer": {
+      "ttfb": 9,
+      "domReady": 367,
+      "load": 368,
+      "lcp": 632,
+      "cls": 0.001,
+      "requests": 21,
+      "kb": 6952
+    },
+    "Photo · map and details": {
+      "ttfb": 9,
+      "domReady": 336,
+      "load": 337,
+      "lcp": 580,
+      "cls": 0.001,
+      "requests": 22,
+      "kb": 6952
+    },
+    "Photo · change place": {
+      "ttfb": 11,
+      "domReady": 345,
+      "load": 346,
+      "lcp": 600,
+      "cls": 0.001,
+      "requests": 21,
+      "kb": 6952
+    },
+    "Photo · no GPS": {
+      "ttfb": 8,
+      "domReady": 334,
+      "load": 335,
+      "lcp": 576,
+      "cls": 0,
+      "requests": 10,
+      "kb": 9169
+    },
+    "Places": {
+      "ttfb": 11,
+      "domReady": 300,
+      "load": 301,
+      "lcp": 508,
+      "cls": 0,
+      "requests": 11,
+      "kb": 9181
+    },
+    "Settings": {
+      "ttfb": 6,
+      "domReady": 288,
+      "load": 289,
+      "lcp": 472,
+      "cls": 0,
+      "requests": 17,
+      "kb": 1944
+    },
+    "Permissions": {
+      "ttfb": 9,
+      "domReady": 282,
+      "load": 283,
+      "lcp": 452,
+      "cls": 0,
+      "requests": 7,
+      "kb": 1944
+    },
+    "Support": {
+      "ttfb": 8,
+      "domReady": 257,
+      "load": 258,
+      "lcp": 404,
+      "cls": 0,
+      "requests": 9,
+      "kb": 1956
+    },
+    "Photos · one day": {
+      "ttfb": 9,
+      "domReady": 335,
+      "load": 336,
+      "lcp": 672,
+      "cls": 0,
+      "requests": 9,
+      "kb": 6952
+    },
+    "Calendar": {
+      "ttfb": 12,
+      "domReady": 400,
+      "load": 401,
+      "lcp": 660,
+      "cls": 0,
+      "requests": 10,
+      "kb": 9169
+    },
+    "Calendar · empty": {
+      "ttfb": 11,
+      "domReady": 400,
+      "load": 402,
+      "lcp": 656,
+      "cls": 0,
+      "requests": 7,
+      "kb": 1944
+    },
+    "Onboarding · page 3 (permissions)": {
+      "ttfb": 9,
+      "domReady": 447,
+      "load": 449,
+      "lcp": 700,
+      "cls": 0,
+      "requests": 28,
+      "kb": 5307
+    },
+    "Camera · square 1:1": {
+      "ttfb": 12,
+      "domReady": 401,
+      "load": 403,
+      "lcp": 668,
+      "cls": 0.01,
+      "requests": 8,
+      "kb": 4587
+    }
+  }
+}

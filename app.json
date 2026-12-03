@@ -1,0 +1,99 @@
+{
+  "expo": {
+    "name": "GeoSnap",
+    "slug": "geosnap",
+    "version": "1.0.1",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "geosnap",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.geosnap.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "GeoSnap needs camera access to capture geotagged photos and videos.",
+        "NSMicrophoneUsageDescription": "GeoSnap needs microphone access to record audio with videos.",
+        "NSLocationWhenInUseUsageDescription": "GeoSnap uses your location to geotag photos and videos with an address overlay.",
+        "NSPhotoLibraryUsageDescription": "GeoSnap saves geotagged media to your photo library.",
+        "NSPhotoLibraryAddUsageDescription": "GeoSnap saves geotagged media to your photo library."
+      },
+      "buildNumber": "2"
+    },
+    "android": {
+      "package": "com.geosnap.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#6E1A28",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VIDEO",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 2
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#6E1A28"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow GeoSnap to use your camera to take photos and videos.",
+          "microphonePermission": "Allow GeoSnap to access your microphone for video recording.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow GeoSnap to use your location to geotag photos and videos."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow GeoSnap to save geotagged media to your photo library.",
+          "savePhotosPermission": "Allow GeoSnap to save geotagged media to your photo library.",
+          "isAccessMediaLocationEnabled": true
+        }
+      ],
+      "expo-video",
+      "./plugins/withWorkManagerFix"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "8ff19934-99b1-4cce-87e3-ccc50e66b399"
+      }
+    },
+    "owner": "noticedxaaryan"
+  }
+}
