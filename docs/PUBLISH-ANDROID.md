@@ -7,3 +7,7 @@ In the repository's `android-release` environment, configure the established And
 The public GitHub release asset `geosnap-update.json` is the Android app's default feed. GeoSnap checks it when the app starts and offers a download in **Settings → About**. Android confirms APK installation and verifies the signing certificate. The landing page links to the latest GitHub APK as soon as the workflow publishes it.
 
 The `landing/` directory can also be served as a static site. When a domain is chosen, keep GitHub as the update feed or set `GEOSNAP_UPDATE_FEED_URL` to that domain's HTTPS `geosnap-update.json` location. The workflow can prepare the corresponding static-site artifact. It does not deploy a website automatically.
+
+## Preview build
+
+The public test APK uses `-PgeosnapPreview=true`, a separate application ID, Android's debug signing key and a blank UPI receiver. Publish it only as a GitHub prerelease. The stable update feed skips prereleases. Keep a consistent preview signing certificate if offering in-place preview upgrades.

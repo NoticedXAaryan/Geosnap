@@ -31,3 +31,14 @@ Support is optional. The gallery reminder is inline, randomized and limited to o
 | App data during clean debug test | 432 KiB |
 
 Compressed DEX accounts for about 3.25 MB of the optimized build and Android resources for about 0.86 MB. The three new WebP images total 70,222 bytes before APK packaging. Release install size, Play download size and the growth of a working photo library depend on the installed build and usage.
+
+## Public preview and website
+
+- [Live product page](https://noticedxaaryan.github.io/Geosnap/) · [Android preview release](https://github.com/NoticedXAaryan/Geosnap/releases/tag/android-preview-v1.0.0)
+- The published APK is 4,884,520 bytes and installs as `com.geosnap.app.preview`. The verified SHA-256 is `1A1FD1ABE622A2227CF0EF8A025A522D32111A3901EB8710B51B95C7CD269A49`. It installed and launched alongside the debug app on API 34. The site APK was downloaded anonymously and matched the tested APK byte for byte.
+- The site uses screenshots of the native app with sample records. Its three screenshot cards follow the staggered composition of a photography reference board. The final hosted page passed checks at 360 px, 768 px and 1440 px.
+- The connected Vercel team returned `402 resource_creation_blocked` for project creation. GitHub Pages handles the public deployment from `landing/`. The requested hostname `geospace.aaaryan.space` has an external Cloudflare zone that the connected account cannot manage. Keep the live Pages URL until DNS can point the subdomain to `noticedxaaryan.github.io` and Pages verifies it.
+
+## Final emulator pass
+
+The new camera control groups, one-tap Auto, lens changes, capture animation, thumbnail, Recent sheet and gallery passed on the API 34 emulator. Video start, stop, save and playback passed. A separate flow denied microphone access and verified muted recording still saved to Photos and opened in the video viewer. Native navigation passed after testing the real permission prompt. Earlier Maestro runs verified onboarding, optional support, trip filing, map resize and refit, privacy, image layouts, CSV and ZIP sharing. Physical-device haptics, stock-camera quality, real GPS and UPI handoff remain field checks.
