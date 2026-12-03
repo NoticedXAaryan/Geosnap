@@ -1,0 +1,114 @@
+appId: com.geosnap.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+      location: allow
+      microphone: allow
+- retry:
+    maxRetries: 1
+    commands:
+      - launchApp:
+          stopApp: false
+          permissions:
+            camera: allow
+            location: allow
+            microphone: allow
+      - tapOn:
+          id: onboarding-skip
+- tapOn:
+    id: open-settings
+- tapOn:
+    id: settings-active-trip
+- tapOn: New trip name
+- inputText: Maestro field visit
+- tapOn: Use trip
+- assertVisible: Maestro field visit
+- back
+- tapOn:
+    id: open-camera
+- extendedWaitUntil:
+    visible:
+      id: shutter-button
+      enabled: true
+    timeout: 15000
+- setLocation:
+    latitude: 18.5204
+    longitude: 73.8567
+- extendedWaitUntil:
+    visible: .*GPS.*
+    timeout: 20000
+- tapOn:
+    id: shutter-button
+    enabled: true
+- extendedWaitUntil:
+    visible: .*last photo.*
+    timeout: 20000
+- tapOn:
+    id: camera-close
+- tapOn:
+    id: tab-map
+- assertVisible:
+    id: places-map
+- tapOn:
+    id: map-resize
+- assertVisible: Collapse map
+- tapOn:
+    id: map-fit
+- tapOn:
+    id: map-resize
+- assertVisible: Expand map
+- tapOn:
+    id: tab-index
+- tapOn: Maestro field visit
+- tapOn:
+    id: gallery-item-.*
+- assertVisible:
+    id: media-detail-screen
+- tapOn:
+    id: media-place
+- tapOn:
+    text: Hide location.*
+- tapOn:
+    id: media-share
+- assertVisible: Share original file.*
+- tapOn: Cancel
+- tapOn:
+    id: media-back
+- longPressOn:
+    id: gallery-item-.*
+- tapOn: Create photo layout
+- tapOn: Postcard
+- tapOn: Save draft
+- tapOn: Create photo layout
+- assertVisible: .*Postcard
+- tapOn: Share JPEG
+- assertVisible: Sharing image
+- back
+- tapOn: Save draft
+- tapOn:
+    id: gallery-export-selected
+- tapOn: Create ZIP
+- assertVisible: geosnap-.*\.zip
+- back
+- tapOn:
+    id: gallery-export-selected
+- tapOn: Share CSV
+- assertVisible: geosnap-records-.*\.csv
+- back
+- tapOn: Move to trip
+- tapOn: Unfiled
+- tapOn: Unfiled
+- longPressOn:
+    id: gallery-item-.*
+- tapOn:
+    id: gallery-delete-selected
+- tapOn: Cancel
+- assertVisible:
+    id: gallery-item-.*
+- tapOn:
+    id: gallery-delete-selected
+- tapOn: Delete
+- assertVisible:
+    id: gallery-empty

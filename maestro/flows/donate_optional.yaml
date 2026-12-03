@@ -17,16 +17,18 @@ appId: com.geosnap.app
     id: open-settings
 - assertVisible:
     id: settings-screen
-# Support lives in the collapsible About section and never blocks anything.
-- scrollUntilVisible:
-    element:
-      id: settings-about-toggle
-- tapOn:
-    id: settings-about-toggle
+# Native Android exposes optional support at the top of Settings.
 - tapOn:
     id: support-link
 - assertVisible:
     id: support-screen
+- runFlow:
+    when:
+      visible: UPI is unavailable in this build.*
+    commands:
+      - assertVisible:
+          id: support-open
+          enabled: false
 - back
 - back
 - assertVisible:

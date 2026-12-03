@@ -1,0 +1,24 @@
+name: Android bug
+description: Report a reproducible GeoSnap problem
+labels: [needs-triage]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Phone model, Android version and GeoSnap version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: For capture issues, include the mode, lens and lighting. For maps, include the approximate reported accuracy.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What happened and what you expected
+      description: Remove private addresses, GPS metadata and account information from any attachments.
+    validations:
+      required: true

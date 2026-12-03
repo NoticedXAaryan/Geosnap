@@ -49,12 +49,12 @@ import com.geosnap.app.core.media.Share
 fun SupportScreen(nav: NavHostController) {
     val context = LocalContext.current
     val c = Geo.c
-    var amount by remember { mutableStateOf<Int?>(49) }
+    var amount by remember { mutableStateOf<Int?>(null) }
     var noApp by remember { mutableStateOf(false) }
 
     DetailScreen("Support GeoSnap", onBack = { nav.popBackStack() }, testTag = "support-screen") {
         Column(Modifier.fillMaxWidth().padding(top = Space.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-            LogoMark(88.dp)
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.geosnap.app.R.drawable.support_geo), contentDescription = null, modifier = Modifier.height(104.dp))
             Text("Enjoying GeoSnap?", style = Geo.t.display, textAlign = TextAlign.Center)
             Text(
                 "GeoSnap is free, with no ads or subscriptions, and it always will be. If it saves you time, you can chip in. It's completely optional.",
@@ -74,8 +74,9 @@ fun SupportScreen(nav: NavHostController) {
             }
             GeoButton(
                 "Support with UPI", { noApp = !Share.supportUpi(context, amount) },
-                icon = Icons.heart, modifier = Modifier.fillMaxWidth(), enabled = Share.supportAvailable, testTag = "support-open",
+                icon = Icons.external, modifier = Modifier.fillMaxWidth(), enabled = Share.supportAvailable, testTag = "support-open",
             )
+            if (!Share.supportAvailable) Banner("UPI is unavailable in this build.", BannerTone.Info)
             if (noApp) Banner("No UPI app found. Install Google Pay, PhonePe or Paytm to support.", BannerTone.Info)
             Text("Opens your UPI app (Google Pay, PhonePe, Paytm…) to confirm. GeoSnap never sees your payment details.", style = Geo.t.caption, textAlign = TextAlign.Center)
             Spacer(Modifier.height(Space.lg))

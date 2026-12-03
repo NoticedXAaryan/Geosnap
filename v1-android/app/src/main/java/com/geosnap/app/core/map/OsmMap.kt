@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.core.view.doOnLayout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -88,7 +89,7 @@ fun OsmMap(
         }
         lifecycle.addObserver(obs)
         map.onResume()
-        onDispose { lifecycle.removeObserver(obs); map.onPause(); map.onDetach() }
+        onDispose { lifecycle.removeObserver(obs); map.onPause(); map.onDetach(); overlay.thumbs.clear() }
     }
     LaunchedEffect(style) { map.setTileSource(tileSourceFor(style)) }
     LaunchedEffect(pins, selectedId) {
@@ -103,10 +104,10 @@ fun OsmMap(
         }
         map.postInvalidate()
     }
-    LaunchedEffect(accuracyMeters, pins) {
+    LaunchedEffect(accuracyMeters, selectedId, pins) {
         map.overlays.removeAll { it is Polygon }
-        val p = pins.singleOrNull()
-        if (p != null && accuracyMeters != null && accuracyMeters > 5) {
+        val p = pins.find { it.id == selectedId } ?: pins.singleOrNull()
+        if (p != null && accuracyMeters != null && accuracyMeters > 0) {
             map.overlays.add(0, Polygon(map).apply {
                 points = Polygon.pointsAsCircle(GeoPoint(p.latitude, p.longitude), accuracyMeters)
                 fillPaint.color = 0x332F80ED
@@ -136,13 +137,13 @@ fun OsmMap(
     LaunchedEffect(fitKey) {
         val pts = pins
         if (pts.isEmpty()) return@LaunchedEffect
-        map.post {
-            if (pts.size == 1 || pts.all { it.latitude == pts[0].latitude && it.longitude == pts[0].longitude }) {
+        map.doOnLayout {
+            if (pts.all { it.latitude == pts[0].latitude && it.longitude == pts[0].longitude }) {
                 map.controller.setZoom(singleZoom)
                 map.controller.setCenter(GeoPoint(pts[0].latitude, pts[0].longitude))
             } else {
                 val box = BoundingBox.fromGeoPointsSafe(pts.map { GeoPoint(it.latitude, it.longitude) })
-                map.zoomToBoundingBox(box.increaseByScale(1.35f), false, (48 * density).toInt())
+                map.zoomToBoundingBox(box.increaseByScale(1.35f), false, (32 * density).toInt().coerceAtMost(minOf(map.width, map.height) / 4))
                 if (map.zoomLevelDouble > 16.5) map.controller.setZoom(16.5)
             }
         }

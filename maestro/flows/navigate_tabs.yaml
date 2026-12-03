@@ -2,6 +2,10 @@ appId: com.geosnap.app
 ---
 - launchApp:
     clearState: true
+    permissions:
+      camera: deny
+      location: deny
+      microphone: deny
 - runFlow:
     when:
       visible:
@@ -16,15 +20,10 @@ appId: com.geosnap.app
     timeout: 20000
 - tapOn:
     id: open-camera
-- runFlow:
-    when:
-      visible: 'While using the app|Only this time|Allow'
-    commands:
-      - tapOn: 'While using the app|Only this time|Allow'
-- extendedWaitUntil:
-    visible:
-      id: camera-screen
-    timeout: 10000
+- tapOn:
+    id: com.android.permissioncontroller:id/permission_deny_button
+- assertVisible:
+    id: camera-permission-button
 - tapOn:
     id: camera-close
 - assertVisible:
@@ -39,8 +38,9 @@ appId: com.geosnap.app
     id: open-calendar
 - assertVisible:
     id: calendar-screen
-- tapOn:
-    id: calendar-close
+- back
+- assertVisible:
+    id: gallery-screen
 - tapOn:
     id: open-settings
 - assertVisible:

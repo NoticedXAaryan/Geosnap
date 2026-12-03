@@ -22,7 +22,7 @@ The Android build now supports active trips, batch filing, editable photo layout
 - Android opened its share sheet for a postcard JPEG and a work ZIP. The archived original matched the saved camera file byte for byte and its SHA-256 matched the manifest. A second ZIP with location and notes disabled contained only the CSV and manifest. Address, place label, coordinates and notes were empty in the CSV.
 - All 33 Android unit tests passed. Android lint reported 0 errors and 29 warnings. The Expo compatibility project passed its typecheck and all 91 unit tests.
 - No physical handset participated. Lens-specific HDR/Night behavior, real low-light detail, sustained capture speed and stock-camera comparisons remain field-test gates.
-- The GitHub repository is private. The Settings link works for GitHub accounts with repository access.
+- The GitHub repository is public. Settings links to the source and release updates.
 
 ## Image quality acceptance
 

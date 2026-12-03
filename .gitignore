@@ -44,3 +44,7 @@ yarn-error.*
 # Clear View output and local secrets
 .clearview/
 clearview.secrets.json
+
+# Local editor setup for the legacy Expo app
+.claude/launch.json
+.claude/settings.json

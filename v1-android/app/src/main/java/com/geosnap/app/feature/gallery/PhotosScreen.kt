@@ -193,6 +193,10 @@ fun PhotosScreen(nav: NavHostController, dayFilter: String?, placeFilter: String
     }
     var supportVisible by remember(showSupport) { mutableStateOf(showSupport) }
 
+    androidx.compose.runtime.LaunchedEffect(supportVisible, selecting) {
+        if (supportVisible && !selecting) app.prefs.update { it.copy(supportCardDismissedAt = Instant.now().toString()) }
+    }
+
     fun endSelection() { selected = emptySet(); selectMode = false }
     fun toggle(id: String) { selected = if (id in selected) selected - id else selected + id }
 

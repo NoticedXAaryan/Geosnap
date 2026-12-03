@@ -1,4 +1,5 @@
 import java.util.Properties
+import groovy.json.JsonOutput
 
 plugins {
     alias(libs.plugins.android.application)
@@ -24,19 +25,20 @@ android {
         minSdk = 26
         targetSdk = 36
         // v0 (Expo) shipped versionCode 2; v1 starts above it so it installs as an upgrade.
-        versionCode = 10
-        versionName = "1.0.0"
-        buildConfigField("String", "SUPPORT_UPI", "\"${local.getProperty("support.upi", "")}\"")
+        versionCode = providers.gradleProperty("geosnapVersionCode").map(String::toInt).getOrElse(10)
+        versionName = providers.gradleProperty("geosnapVersionName").getOrElse("1.0.0")
+        buildConfigField("String", "UPDATE_FEED_URL", JsonOutput.toJson(System.getenv("UPDATE_FEED_URL").orEmpty().ifBlank { local.getProperty("updates.feedUrl", "https://github.com/NoticedXAaryan/Geosnap/releases/latest/download/geosnap-update.json") }))
+        buildConfigField("String", "SUPPORT_UPI", JsonOutput.toJson(System.getenv("GEOSNAP_SUPPORT_UPI") ?: local.getProperty("support.upi", "")))
     }
 
     signingConfigs {
         create("release") {
-            val store = local.getProperty("release.storeFile")
+            val store = System.getenv("GEOSNAP_KEYSTORE") ?: local.getProperty("release.storeFile")
             if (store != null && file(store).exists()) {
                 storeFile = file(store)
-                storePassword = local.getProperty("release.storePassword")
-                keyAlias = local.getProperty("release.keyAlias")
-                keyPassword = local.getProperty("release.keyPassword")
+                storePassword = System.getenv("GEOSNAP_STORE_PASSWORD") ?: local.getProperty("release.storePassword")
+                keyAlias = System.getenv("GEOSNAP_KEY_ALIAS") ?: local.getProperty("release.keyAlias")
+                keyPassword = System.getenv("GEOSNAP_KEY_PASSWORD") ?: local.getProperty("release.keyPassword")
             } else {
                 // No release key configured yet: sign with the debug key so the APK still installs.
                 initWith(getByName("debug"))

@@ -234,11 +234,21 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     var focusAt by remember { mutableStateOf<Offset?>(null) }
     var proSettings by remember { mutableStateOf(ProSettings()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (!ok) error = "Microphone is off, so videos have no sound. Turn it on in Settings → Permissions."
+    var audioPermissionResult by remember { mutableStateOf<Boolean?>(null) }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        audioPermissionResult = allowed
     }
     val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         app.location.onPermissionResult(r.values.any { it })
+    }
+
+    var previewStreaming by remember { mutableStateOf(false) }
+    DisposableEffect(previewView, owner) {
+        val observer = androidx.lifecycle.Observer<PreviewView.StreamState> {
+            previewStreaming = it == PreviewView.StreamState.STREAMING
+        }
+        previewView.previewStreamState.observe(owner, observer)
+        onDispose { previewView.previewStreamState.removeObserver(observer) }
     }
 
     // Live location while the camera is open.
@@ -288,25 +298,77 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         }
     }
 
-    fun toggleRecording() {
-        if (recording) { engine.stopRecording(); return }
-        if (p.recordAudio && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            return
-        }
+    fun startVideo(withAudio: Boolean) {
         val tripId = p.activeTripId
         val snap = snapshotAtShutter(fix, place, permission)
         val id = CaptureSaver.newCaptureId()
         val file = app.saver.newFile(id, MediaKind.Video)
-        val started = engine.startRecording(file, snap.fix, p.recordAudio) { ok, dur ->
-            recording = false
-            if (ok) app.saver.onCaptured(id, MediaKind.Video, file, snap, dur, tripId) else { file.delete(); error = "Recording failed." }
+        val started = runCatching {
+            engine.startRecording(file, snap.fix, withAudio) { ok, duration ->
+                recording = false
+                busy = false
+                if (ok) {
+                    app.saver.onCaptured(id, MediaKind.Video, file, snap, duration, tripId)
+                } else {
+                    file.delete()
+                    error = "Recording could not be saved."
+                }
+            }
+        }.getOrDefault(false)
+        if (started) {
+            recording = true
+            recordingStart = System.currentTimeMillis()
+            captureKey++
+        } else {
+            file.delete()
+            error = "Recording could not start. Try again."
         }
-        if (started) { recording = true; recordingStart = System.currentTimeMillis(); captureKey++ }
+    }
+
+    fun stopVideo() {
+        if (!recording || busy) return
+        busy = true
+        engine.stopRecording()
+    }
+
+    fun toggleRecording() {
+        if (recording) return stopVideo()
+        if (p.recordAudio && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            busy = true
+            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            startVideo(p.recordAudio)
+        }
+    }
+
+    LaunchedEffect(audioPermissionResult) {
+        val granted = audioPermissionResult ?: return@LaunchedEffect
+        audioPermissionResult = null
+        busy = false
+        if (mode == CamMode.Video) {
+            if (!granted) {
+                app.prefs.update { it.copy(recordAudio = false) }
+                error = "Recording without sound."
+            }
+            startVideo(withAudio = granted)
+        }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = recording || busy) {
+        if (recording) stopVideo()
+    }
+
+    fun autoPhoto() {
+        val automatic = ProSettings()
+        proSettings = automatic
+        engine.setPro(automatic)
+        engine.setZoomRatio(1f)
+        app.prefs.update { it.copy(photoQuality = PhotoQuality.Max, flashMode = FlashMode.Auto, cameraTimer = 0, photoProcessing = PhotoProcessing.Standard.name) }
+        panelOpen = false
     }
 
     fun onShutter() {
-        if (!ready || busy) return
+        if (!ready || busy || (!previewStreaming && !recording)) return
         error = null
         panelOpen = false
         if (mode == CamMode.Video) return toggleRecording()
@@ -371,6 +433,9 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                 },
         ) {
             AndroidView({ previewView }, Modifier.fillMaxSize())
+            if (!previewStreaming && error == null) {
+                Text("Starting camera…", color = Color.White, style = Geo.t.caption, modifier = Modifier.align(Alignment.Center))
+            }
             if (p.cameraGrid) Canvas(Modifier.fillMaxSize()) {
                 val w = size.width; val h = size.height
                 for (i in 1..2) {
@@ -394,9 +459,10 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                GeoIconButton(Icons.close, "Close camera", close, variant = IconButtonVariant.Camera, enabled = !recording, testTag = "camera-close")
+                GeoIconButton(Icons.close, "Close camera", close, variant = IconButtonVariant.Camera, enabled = !recording && !busy, testTag = "camera-close")
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     when {
+                        recording && busy -> Text("Saving video…", color = Color.White, style = Geo.t.caption)
                         recording -> RecPill(recordingStart, now)
                         else -> LocationChip(
                             label = when {
@@ -416,6 +482,9 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                         )
                     }
                     SavedBlink(savedPulse)
+                }
+                if (mode == CamMode.Photo) {
+                    GeoButton("Auto", ::autoPhoto, variant = ButtonVariant.Tonal, compact = true, enabled = ready && !busy && countdown == null, testTag = "camera-auto")
                 }
                 ChevronButton(panelOpen) { panelOpen = !panelOpen }
             }
@@ -437,10 +506,10 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                     }
                 } else {
                     val label = when (p.videoQuality) { VideoQuality.HD -> "720p"; VideoQuality.FHD -> "1080p"; VideoQuality.UHD -> "4K" }
-                    Quick(Icons.video, label, true, "Video resolution", enabled = !recording, testTag = "video-quality") {
+                    Quick(Icons.video, label, true, "Video resolution", enabled = !recording && !busy, testTag = "video-quality") {
                         app.prefs.update { it.copy(videoQuality = when (it.videoQuality) { VideoQuality.HD -> VideoQuality.FHD; VideoQuality.FHD -> VideoQuality.UHD; VideoQuality.UHD -> VideoQuality.HD }) }
                     }
-                    Quick(Icons.mic, if (p.recordAudio) "Sound" else "Muted", p.recordAudio, "Record sound", enabled = !recording, testTag = "record-audio") {
+                    Quick(Icons.mic, if (p.recordAudio) "Sound" else "Muted", p.recordAudio, "Record sound", enabled = !recording && !busy, testTag = "record-audio") {
                         app.prefs.update { it.copy(recordAudio = !it.recordAudio) }
                     }
                 }
@@ -459,6 +528,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                 mode = mode, caps = caps, zoom = zoom, pro = proSettings,
                 onLinearZoom = engine::setLinearZoom,
                 onPro = { proSettings = it; engine.setPro(it) },
+                maxHeight = (H * 0.27f).coerceAtMost(190.dp),
                 onAllSettings = { panelOpen = false; nav.navigate(Routes.SETTINGS) },
             )
         }
@@ -479,7 +549,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
         ) {
             ZoomRow(caps, zoom, front) { r -> if (p.haptics) feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); engine.setZoomRatio(r) }
-            ModeSwitch(mode, enabled = !recording && countdown == null) { m ->
+            ModeSwitch(mode, enabled = !recording && !busy && countdown == null) { m ->
                 if (m != mode) { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); mode = m }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -494,24 +564,25 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                         recording -> ShutterState.Recording
                         else -> ShutterState.Video
                     },
-                    busy = busy, enabled = ready, captureKey = captureKey,
+                    busy = busy, enabled = ready && !busy && (previewStreaming || recording), captureKey = captureKey,
                     label = when {
                         mode == CamMode.Photo && countdown != null -> "Cancel timer"
                         mode == CamMode.Photo && p.cameraTimer > 0 -> "Take photo in ${p.cameraTimer} seconds"
                         mode == CamMode.Photo -> "Take photo"
+                        recording && busy -> "Saving video"
                         recording -> "Stop recording"
                         else -> "Start recording"
                     },
                     onClick = ::onShutter,
                 )
                 Box(
-                    Modifier.size(54.dp).springPress(onClick = { front = !front }, scaleTo = Motion.SCALE_ICON, enabled = !recording, label = "Switch camera")
+                    Modifier.size(54.dp).springPress(onClick = { front = !front }, scaleTo = Motion.SCALE_ICON, enabled = !recording && !busy, label = "Switch camera")
                         .clip(CircleShape).background(CameraColors.glass).border(0.5.dp, CameraColors.glassBorder, CircleShape).testTag("flip-camera"),
                     contentAlignment = Alignment.Center,
                 ) { GeoIconView(Icons.flip, 24.dp, Color.White, contentDescription = "Switch camera") }
             }
             Column(
-                Modifier.width(96.dp).height(30.dp).springPress(onClick = { drawerOpen = true }, enabled = !recording, label = "Show recent photos").testTag("camera-back-tab"),
+                Modifier.width(96.dp).height(30.dp).springPress(onClick = { drawerOpen = true }, enabled = !recording && !busy, label = "Show recent photos").testTag("camera-back-tab"),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
                 Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x59FFFFFF)))
@@ -693,22 +764,27 @@ private val SHUTTER_SPEEDS = listOf(1 / 8000.0, 1 / 4000.0, 1 / 2000.0, 1 / 1000
 private fun shutterLabel(s: Double) = if (s >= 1) "${s.toInt()}s" else "1/${(1 / s).roundToInt()}"
 
 @Composable
-private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSettings, onLinearZoom: (Float) -> Unit, onPro: (ProSettings) -> Unit, onAllSettings: () -> Unit) {
+private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSettings, onLinearZoom: (Float) -> Unit, onPro: (ProSettings) -> Unit, maxHeight: Dp, onAllSettings: () -> Unit) {
     val app = LocalApp.current
     val p by app.prefs.prefs.collectAsStateWithLifecycle()
+    var group by remember { mutableStateOf("light") }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xEB16161A)).border(0.5.dp, CameraColors.glassBorder, RoundedCornerShape(26.dp))
-            .padding(Space.lg).heightIn(max = 520.dp).verticalScroll(rememberScrollState()).testTag("camera-pro-panel"),
-        verticalArrangement = Arrangement.spacedBy(Space.md),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xEB16161A))
+            .border(0.5.dp, CameraColors.glassBorder, RoundedCornerShape(24.dp))
+            .heightIn(max = maxHeight).padding(horizontal = Space.md, vertical = Space.sm).testTag("camera-pro-panel"),
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        if (mode == CamMode.Photo && caps.processingModes.size > 1) PanelRow("Camera processing") {
+        Seg(listOf("light" to "Light", "focus" to "Focus", "format" to "Format"), group, testTag = "pro-group") { group = it }
+        androidx.compose.runtime.key(group) {
+          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        if (group == "format" && mode == CamMode.Photo && caps.processingModes.size > 1) PanelRow("Camera processing") {
             Seg(caps.processingModes.map { it.name to it.title }, caps.processing.name, testTag = "camera-processing") { choice ->
                 app.prefs.update { it.copy(photoProcessing = choice) }
             }
         }
         val linear = if (caps.maxZoom > caps.minZoom) ((zoom - caps.minZoom) / (caps.maxZoom - caps.minZoom)).coerceIn(0f, 1f) else 0f
-        PanelRow("Zoom", formatZoom(zoom)) { CamSlider(linear, onLinearZoom, testTag = "zoom-slider") }
-        if (caps.evRange.last > caps.evRange.first) {
+        if (group == "focus") PanelRow("Zoom", formatZoom(zoom)) { CamSlider(linear, onLinearZoom, testTag = "zoom-slider") }
+        if (group == "light" && caps.evRange.last > caps.evRange.first) {
             val ev = pro.ev * caps.evStep
             PanelRow("Exposure", (if (ev > 0) "+" else "") + "%.1f EV".format(ev)) {
                 CamSlider((pro.ev - caps.evRange.first).toFloat() / (caps.evRange.last - caps.evRange.first), { v ->
@@ -716,7 +792,7 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
                 }, testTag = "ev-slider")
             }
         }
-        if (caps.processing == PhotoProcessing.Standard && caps.manualSensor && caps.isoRange != null) {
+        if (group == "light" && caps.processing == PhotoProcessing.Standard && caps.manualSensor && caps.isoRange != null) {
             val r = caps.isoRange
             PanelRow("ISO", pro.iso?.toString() ?: "Auto") {
                 AutoOr(pro.iso != null, onAuto = { onPro(pro.copy(iso = null)) }, onManual = { onPro(pro.copy(iso = (r.first * 2).coerceIn(r.first, r.last))) }) {
@@ -725,7 +801,7 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
                 }
             }
         }
-        if (caps.processing == PhotoProcessing.Standard && caps.manualSensor && caps.exposureRangeNs != null) {
+        if (group == "light" && caps.processing == PhotoProcessing.Standard && caps.manualSensor && caps.exposureRangeNs != null) {
             val speeds = SHUTTER_SPEEDS.filter { (it * 1e9).toLong() in caps.exposureRangeNs }
             if (speeds.size > 1) {
                 val current = pro.exposureNs?.let { ns -> speeds.minBy { kotlin.math.abs(it * 1e9 - ns) } }
@@ -737,7 +813,7 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
                 }
             }
         }
-        if (caps.processing == PhotoProcessing.Standard && caps.minFocusDistance > 0f) {
+        if (group == "focus" && caps.processing == PhotoProcessing.Standard && caps.minFocusDistance > 0f) {
             PanelRow("Focus", pro.focusDiopters?.let { if (it < 0.05f) "∞" else "%.2f m".format(1f / it) } ?: "Auto") {
                 AutoOr(pro.focusDiopters != null, onAuto = { onPro(pro.copy(focusDiopters = null)) }, onManual = { onPro(pro.copy(focusDiopters = 0f)) }) {
                     // Left = near, right = far (infinity).
@@ -752,7 +828,8 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
             android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_INCANDESCENT to "Bulb",
             android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT to "Tube",
         ).filter { it.first in caps.awbModes }
-        if (caps.processing == PhotoProcessing.Standard && wb.size > 1) PanelRow("White balance") { Seg(wb.map { it.first.toString() to it.second }, pro.awbMode.toString(), testTag = "wb") { onPro(pro.copy(awbMode = it.toInt())) } }
+        if (group == "light" && caps.processing == PhotoProcessing.Standard && wb.size > 1) PanelRow("White balance") { Seg(wb.map { it.first.toString() to it.second }, pro.awbMode.toString(), testTag = "wb") { onPro(pro.copy(awbMode = it.toInt())) } }
+        if (group == "format") {
         if (mode == CamMode.Photo) {
             PanelRow("Quality") { Seg(listOf("max" to "Best", "balanced" to "Smaller files"), if (p.photoQuality == PhotoQuality.Max) "max" else "balanced", testTag = "photo-quality") { v -> app.prefs.update { it.copy(photoQuality = if (v == "max") PhotoQuality.Max else PhotoQuality.Balanced) } } }
         } else {
@@ -760,8 +837,11 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
             PanelRow("Stabilise") { Seg(listOf("off" to "Off", "on" to "On"), if (p.stabilization == Stabilization.Off) "off" else "on", testTag = "stabilization") { v -> app.prefs.update { it.copy(stabilization = if (v == "off") Stabilization.Off else Stabilization.Auto) } } }
         }
         PanelRow("Shutter sound") { Seg(listOf("on" to "On", "off" to "Off"), if (p.shutterSound) "on" else "off", testTag = "shutter-sound") { v -> app.prefs.update { it.copy(shutterSound = v == "on") } } }
-        if (!caps.manualSensor) Text("This phone's camera doesn't offer manual ISO, shutter or focus to apps. Exposure and white balance still work.", style = Geo.t.caption.copy(fontSize = 11.5.sp, color = Color(0x80FFFFFF)))
         GeoButton("All settings", onAllSettings, variant = ButtonVariant.Tonal, compact = true, icon = Icons.settings, testTag = "camera-all-settings")
+        }
+        if (group == "focus" && caps.minFocusDistance == 0f) Text("Tap the viewfinder to focus.", color = Color.White, style = Geo.t.caption)
+          }
+        }
     }
 }
 

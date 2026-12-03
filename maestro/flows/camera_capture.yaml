@@ -1,39 +1,61 @@
 appId: com.geosnap.app
 ---
-# Take a photo and confirm it lands in Photos with no forms in between.
-- launchApp
-- runFlow:
-    when:
-      visible:
-        id: onboarding-screen
+- launchApp:
+    clearState: true
+    permissions:
+      camera: allow
+      location: allow
+      microphone: allow
+- retry:
+    maxRetries: 1
     commands:
+      - launchApp:
+          stopApp: false
+          permissions:
+            camera: allow
+            location: allow
+            microphone: allow
       - tapOn:
           id: onboarding-skip
-- extendedWaitUntil:
-    visible:
-      id: gallery-screen
-    timeout: 20000
+- startRecording: camera-motion
 - tapOn:
     id: open-camera
-- runFlow:
-    when:
-      visible: 'While using the app|Only this time|Allow'
-    commands:
-      - tapOn: 'While using the app|Only this time|Allow'
 - extendedWaitUntil:
     visible:
       id: shutter-button
+      enabled: true
     timeout: 15000
-- tapOn:
-    id: shutter-button
-- waitForAnimationToEnd
 - tapOn:
     id: camera-settings
 - assertVisible:
     id: camera-pro-panel
+- tapOn: Focus
+- assertVisible:
+    id: zoom-slider
 - tapOn:
-    id: camera-settings
+    id: camera-auto
+- assertNotVisible:
+    id: camera-pro-panel
+- tapOn:
+    id: pro-grid
+- tapOn:
+    id: flip-camera
+- waitForAnimationToEnd:
+    timeout: 1200
+- tapOn:
+    id: flip-camera
+- waitForAnimationToEnd:
+    timeout: 1200
+- tapOn:
+    id: shutter-button
+    enabled: true
+- extendedWaitUntil:
+    visible: .*last photo.*
+    timeout: 15000
 - tapOn:
     id: camera-back-tab
+- assertVisible: Recent
+- tapOn: All photos
 - assertVisible:
-    id: recent-drawer
+    id: gallery-item-.*
+- stopRecording

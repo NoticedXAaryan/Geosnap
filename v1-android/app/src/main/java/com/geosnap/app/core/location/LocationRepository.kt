@@ -112,6 +112,9 @@ class LocationRepository(private val context: Context, private val scope: Corout
     private fun stop() {
         if (!watching) return
         watching = false
+        latest.next()
+        _fix.value = null
+        _place.value = null
         fused.removeLocationUpdates(callback)
         platformListener?.let { (context.getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(it) }
         platformListener = null
@@ -136,7 +139,7 @@ class LocationRepository(private val context: Context, private val scope: Corout
     }
 
     private fun handle(next: LocationFix, force: Boolean) {
-        if (!force && !FixRules.isBetterFix(_fix.value, next)) return
+        if (!watching || !FixRules.isBetterFix(_fix.value, next)) return
         _fix.value = next
         _error.value = null
         // Drop a place looked up for somewhere else.
@@ -149,7 +152,7 @@ class LocationRepository(private val context: Context, private val scope: Corout
         scope.launch {
             val p = lookup.resolve(next.latitude, next.longitude, online = onlineLookup)
             gate.markResult(p != null)
-            if (p != null && latest.isCurrent(ticket)) _place.value = p
+            if (p != null && latest.isCurrent(ticket) && FixRules.placeMatchesFix(p, _fix.value)) _place.value = p
         }
     }
 

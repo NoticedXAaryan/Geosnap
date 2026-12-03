@@ -77,6 +77,9 @@ import com.geosnap.app.core.design.TabBarSpace
 import com.geosnap.app.core.design.glass
 import com.geosnap.app.core.design.springPress
 import com.geosnap.app.core.logic.Captures
+import com.geosnap.app.core.logic.Geo as GeoMath
+import com.geosnap.app.core.media.Share
+import androidx.compose.ui.platform.LocalContext
 import com.geosnap.app.core.logic.describePlace
 import com.geosnap.app.core.logic.formatCaptureTime
 import com.geosnap.app.core.map.MapPin
@@ -100,6 +103,8 @@ fun PlacesScreen(nav: NavHostController) {
     val prefs by app.prefs.prefs.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var mapExpanded by rememberSaveable { mutableStateOf(false) }
+    var fitRevision by rememberSaveable { mutableStateOf(0) }
     var selectedIds by remember { mutableStateOf<List<String>?>(null) }
 
     val albumsAll = remember(captures) { Captures.groupByPlace(captures) }
@@ -138,7 +143,7 @@ fun PlacesScreen(nav: NavHostController) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background).testTag("map-screen")) {
-        val mapH = (maxHeight * 0.6f).coerceAtLeast(360.dp)
+        val mapH = if (mapExpanded) maxHeight * 0.72f else (maxHeight * 0.43f).coerceAtMost(380.dp)
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (maxWidth >= 600.dp) 3 else 2),
             modifier = Modifier.fillMaxSize(),
@@ -158,12 +163,17 @@ fun PlacesScreen(nav: NavHostController) {
                                 pins = pins,
                                 modifier = Modifier.fillMaxSize(),
                                 style = prefs.mapStyle,
-                                selectedId = selectedIds?.firstOrNull(),
-                                fitKey = pins.map { it.id }.hashCode(),
+                                selectedId = selected.singleOrNull()?.id,
+                                accuracyMeters = selected.singleOrNull()?.fix?.accuracy ?: pinned.singleOrNull()?.fix?.accuracy,
+                                fitKey = pins.map { it.id } to fitRevision,
                                 onSelect = { selectedIds = it },
                                 onTapEmpty = { selectedIds = null },
                             )
                         } else Text("No pins match.", style = t.caption, modifier = Modifier.align(Alignment.Center))
+                        Row(Modifier.align(Alignment.TopStart).padding(Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            if (pins.isNotEmpty()) GeoIconButton(Icons.pin, "Fit map to captures", { fitRevision++ }, variant = IconButtonVariant.Glass, testTag = "map-fit")
+                            GeoIconButton(Icons.map, if (mapExpanded) "Collapse map" else "Expand map", { mapExpanded = !mapExpanded }, variant = IconButtonVariant.Glass, testTag = "map-resize")
+                        }
                         // Required credit, kept tiny.
                         Text("© OpenStreetMap", style = t.caption.copy(fontSize = 9.sp, color = Color(0x99000000)), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x99FFFFFF)).padding(horizontal = 4.dp))
                         androidx.compose.animation.AnimatedVisibility(visible = selected.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(Space.sm), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
@@ -227,6 +237,7 @@ private fun AlbumCard(album: Captures.PlaceAlbum, range: String, modifier: Modif
 
 @Composable
 private fun PinPreview(item: Capture, onOpen: () -> Unit) {
+    val context = LocalContext.current
     val place = describePlace(item)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(Geo.c.surface.copy(alpha = 0.94f)).padding(Space.sm),
@@ -236,7 +247,11 @@ private fun PinPreview(item: Capture, onOpen: () -> Unit) {
         Thumb(item, Modifier.size(56.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(place.primary, style = Geo.t.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(formatCaptureTime(item.capturedAt, item.tzOffsetMinutes), style = Geo.t.caption)
+            val accuracy = item.fix?.accuracy?.let { GeoMath.formatAccuracy(it, com.geosnap.app.core.model.DistanceUnit.Metric) }
+            Text(accuracy ?: "GPS accuracy unavailable", style = Geo.t.caption)
+        }
+        item.fix?.let { fix ->
+            GeoIconButton(Icons.external, "Open pin in Google Maps", { Share.openUrl(context, GeoMath.mapsUrl(fix.latitude, fix.longitude)) }, testTag = "map-open-google")
         }
         GeoButton("Open", onOpen, compact = true, testTag = "map-pin-open-${item.id}")
     }

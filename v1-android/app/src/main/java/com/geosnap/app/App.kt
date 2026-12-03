@@ -64,6 +64,7 @@ object Routes {
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun GeoSnapApp(app: AppContainer) {
+    LaunchedEffect(app) { app.updates.check() }
     val prefs by app.prefs.prefs.collectAsStateWithLifecycle()
     val appearance = when (prefs.appearance) { Appearance.System -> ThemeAppearance.System; Appearance.Light -> ThemeAppearance.Light; Appearance.Dark -> ThemeAppearance.Dark }
     androidx.compose.runtime.CompositionLocalProvider(LocalApp provides app) {

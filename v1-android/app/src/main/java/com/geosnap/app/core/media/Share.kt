@@ -82,7 +82,7 @@ object Share {
      * never shown as text in the app; the UPI app shows it on its own confirm screen, as UPI requires.
      */
     fun supportUpi(context: Context, amountInr: Int?): Boolean {
-        val vpa = BuildConfig.SUPPORT_UPI
+        val vpa = BuildConfig.SUPPORT_UPI.trim()
         if (vpa.isBlank()) return false
         val uri = Uri.Builder().scheme("upi").authority("pay")
             .appendQueryParameter("pa", vpa)
@@ -91,13 +91,15 @@ object Share {
             .appendQueryParameter("cu", "INR")
             .apply { if (amountInr != null) appendQueryParameter("am", "$amountInr.00") }
             .build()
+        val payment = Intent(Intent.ACTION_VIEW, uri)
+        if (payment.resolveActivity(context.packageManager) == null) return false
         return try {
-            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), "Pay with"))
+            context.startActivity(Intent.createChooser(payment, "Pay with"))
             true
         } catch (_: ActivityNotFoundException) {
             false
         }
     }
 
-    val supportAvailable: Boolean get() = BuildConfig.SUPPORT_UPI.isNotBlank()
+    val supportAvailable: Boolean get() = BuildConfig.SUPPORT_UPI.trim().matches(Regex("[A-Za-z0-9._+-]+@[A-Za-z0-9._-]+"))
 }

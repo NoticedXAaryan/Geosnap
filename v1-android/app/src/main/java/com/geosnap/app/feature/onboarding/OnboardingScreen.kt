@@ -98,7 +98,7 @@ private data class Page(val key: String, val title: String, val body: String)
 private val PAGES = listOf(
     Page("stamp", "Every photo knows where it was taken.", "Address, coordinates, time and a map, stamped the moment you press the shutter."),
     Page("shoot", "Shoot first. Sort it out later.", "Shots save instantly, so you can take three and keep the best one. Notes are optional."),
-    Page("access", "One tap to get set up.", "Choose what opens first, then your phone will ask for a few things. Everything stays on your phone unless you share it."),
+    Page("access", "Choose how GeoSnap opens.", "Choose Photos or Camera, then review permissions. You can change these choices in Settings."),
 )
 
 data class Perm(val key: String, val title: String, val why: String, val icon: GeoIcon, val critical: Boolean, val manifest: List<String>)
@@ -156,8 +156,8 @@ fun OnboardingScreen(nav: NavHostController) {
                 Box(Modifier.fillMaxSize().padding(horizontal = Space.xl), contentAlignment = Alignment.Center) {
                     when (PAGES[i].key) {
                         "stamp" -> ExamplePhoto(Modifier.widthIn(max = 360.dp).fillMaxWidth().height(artH - 24.dp))
-                        "shoot" -> Image(painterResource(R.drawable.ill_capture_intro), "Stack of instant photos", Modifier.size(artH - 20.dp))
-                        else -> Image(painterResource(R.drawable.ill_location_access), "Phone with a map pin", Modifier.size(artH - 20.dp))
+                        "shoot" -> Image(painterResource(R.drawable.onboarding_capture), "Stack of instant photos", Modifier.size(artH - 20.dp))
+                        else -> Image(painterResource(R.drawable.onboarding_permissions), "Phone with a map pin", Modifier.size(artH - 20.dp))
                     }
                 }
             }

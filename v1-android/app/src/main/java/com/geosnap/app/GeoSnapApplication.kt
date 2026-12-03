@@ -19,6 +19,7 @@ import java.io.File
 class AppContainer(app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val http = Http(app)
+    val updates = com.geosnap.app.core.data.AndroidUpdates(http)
     val prefs = PreferencesRepository(app, scope)
     val captures = CaptureRepository(app, scope)
     val placeLookup = PlaceLookup(app, http)

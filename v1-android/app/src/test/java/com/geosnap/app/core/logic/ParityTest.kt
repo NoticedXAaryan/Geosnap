@@ -87,7 +87,7 @@ class ParityTest {
 
     @Test fun placeMatchesFix() {
         assertTrue(FixRules.placeMatchesFix(placeFor(18.5206, 73.8567), fixAt(0)))
-        assertTrue(FixRules.placeMatchesFix(placeFor(18.5224, 73.8567), fixAt(0, accuracy = 300.0)))
+        assertFalse(FixRules.placeMatchesFix(placeFor(18.5224, 73.8567), fixAt(0, accuracy = 300.0)))
         assertFalse(FixRules.placeMatchesFix(placeFor(18.5224, 73.8567), fixAt(0)))
     }
 

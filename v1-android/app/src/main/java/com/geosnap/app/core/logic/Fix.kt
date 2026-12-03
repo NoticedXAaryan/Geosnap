@@ -16,7 +16,7 @@ object FixRules {
     const val MAX_STALE_FIX_MS = 5 * 60_000L
     /** Accuracy at or better than this, on a fresh fix, may be shown without "Near". */
     const val PRECISE_ACCURACY_M = 25.0
-    /** A place lookup is reused for a fix only if made within this distance (or the fix accuracy). */
+    /** A place lookup is reused for a fix only if made within this distance. */
     const val PLACE_REUSE_RADIUS_M = 50.0
 
     fun parseMillis(iso: String): Long? = runCatching { Instant.parse(iso).toEpochMilli() }.getOrNull()
@@ -41,7 +41,7 @@ object FixRules {
     /** True when a place lookup was made close enough to this fix to describe it. */
     fun placeMatchesFix(place: ResolvedPlace?, fix: LocationFix?): Boolean {
         if (place == null || fix == null) return false
-        val radius = max(PLACE_REUSE_RADIUS_M, fix.accuracy ?: 0.0)
+        val radius = PLACE_REUSE_RADIUS_M
         return Geo.haversineMeters(place.forLatitude, place.forLongitude, fix.latitude, fix.longitude) <= radius
     }
 
@@ -49,6 +49,7 @@ object FixRules {
     fun isBetterFix(current: LocationFix?, next: LocationFix): Boolean {
         if (current == null) return true
         val age = (parseMillis(next.timestamp) ?: 0) - (parseMillis(current.timestamp) ?: 0)
+        if (age < 0) return false
         if (age > 8_000) return true
         val cur = current.accuracy ?: return true
         val nxt = next.accuracy ?: return false

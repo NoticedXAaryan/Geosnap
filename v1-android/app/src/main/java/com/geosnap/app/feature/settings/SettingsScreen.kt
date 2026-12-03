@@ -83,6 +83,7 @@ import com.geosnap.app.core.model.StartScreen
 import com.geosnap.app.core.model.TimeFormat
 import com.geosnap.app.core.model.Weather
 import java.time.Instant
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 private val STYLES = listOf(OverlayStyle.Map to "Map card", OverlayStyle.Pill to "Pill", OverlayStyle.Card to "Card", OverlayStyle.Bold to "Bold", OverlayStyle.Compact to "Compact", OverlayStyle.Minimal to "Minimal")
@@ -98,6 +99,10 @@ fun SettingsScreen(nav: NavHostController) {
     val captures by app.captures.captures.collectAsStateWithLifecycle()
     var choosingTrip by remember { mutableStateOf(false) }
     val up = app.prefs::update
+    val release by app.updates.available.collectAsStateWithLifecycle()
+    val updateScope = androidx.compose.runtime.rememberCoroutineScope()
+    var updateStatus by remember { mutableStateOf("v${BuildConfig.VERSION_NAME}") }
+    var checkingUpdate by remember { mutableStateOf(false) }
     val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> app.location.onPermissionResult(r.values.any { it }) }
     LaunchedEffect(p.onlineLookup) { app.location.onlineLookup = p.onlineLookup }
 
@@ -214,6 +219,26 @@ fun SettingsScreen(nav: NavHostController) {
         Section(collapsible = true, icon = Icons.info, title = "About", summary = "${captures.size} captures · v${BuildConfig.VERSION_NAME}", testTag = "settings-about") {
             ListRow("Source repository", "noticedxaaryan/geosnap · GitHub", icon = Icons.info, onClick = { Share.openUrl(context, "https://github.com/noticedxaaryan/geosnap") }, testTag = "settings-repository")
             ListRow("Export all records", "CSV with places, coordinates, notes", icon = Icons.export, onClick = { if (captures.isNotEmpty()) Share.csv(context, captures) }, testTag = "settings-export")
+            ListRow(
+                label = if (release == null) "Check for updates" else "Download GeoSnap ${release?.versionName}",
+                value = if (release == null) updateStatus else "Open the signed APK download",
+                icon = Icons.refresh,
+                onClick = {
+                    val latest = release
+                    when {
+                        latest != null -> Share.openUrl(context, latest.downloadUrl)
+                        !app.updates.configured -> Share.openUrl(context, "https://github.com/NoticedXAaryan/Geosnap/releases")
+                        !checkingUpdate -> updateScope.launch {
+                            checkingUpdate = true
+                            updateStatus = "Checking…"
+                            val reached = app.updates.check()
+                            updateStatus = if (reached) "You’re up to date" else "Could not check. Tap to retry."
+                            checkingUpdate = false
+                        }
+                    }
+                },
+                testTag = "settings-updates",
+            )
             ListRow("Captures stored", "${captures.size}")
             ListRow("Version", BuildConfig.VERSION_NAME, last = true)
         }
@@ -234,7 +259,7 @@ private fun SupportCard(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Coral.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            GeoIconView(Icons.heart, 22.dp, Brand.Coral, filled = true)
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.geosnap.app.R.drawable.support_geo), contentDescription = null, modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.weight(1f)) {
             Text("Support GeoSnap", style = Geo.t.label)
