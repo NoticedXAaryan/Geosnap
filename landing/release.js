@@ -3,10 +3,10 @@
 // Stable "android-v*" releases win; otherwise the newest "android-preview-v*" prerelease is used.
 const REPO = 'NoticedXAaryan/Geosnap';
 const FALLBACK = {
-  url: 'https://github.com/NoticedXAaryan/Geosnap/releases/download/android-preview-v1.0.0/geosnap-preview.apk',
-  version: '1.0.0',
+  url: 'https://github.com/NoticedXAaryan/Geosnap/releases/download/android-preview-v1.1.0/geosnap-preview.apk',
+  version: '1.1.0',
   preview: true,
-  size: 4884520,
+  size: 4934379,
 };
 
 const isHttpsApk = href => {
@@ -42,7 +42,7 @@ async function fromGitHub() {
   return preview ? { ...preview, preview: true } : null;
 }
 
-const cacheKey = 'geosnap-release-v1';
+const cacheKey = `geosnap-release-${FALLBACK.version}`;
 function cached() {
   try {
     const hit = JSON.parse(sessionStorage.getItem(cacheKey));
