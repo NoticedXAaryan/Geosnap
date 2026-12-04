@@ -38,7 +38,7 @@ GeoSnap requires **Android 8.0 or later**. The [download page](https://noticedxa
 2. If Android prompts you, allow installations from the browser or file manager you used, then confirm the install.
 3. Open GeoSnap. Allow camera access to capture media, location access to add GPS tags, and microphone access to record video audio.
 
-The public **GeoSnap Preview 1.0.0** [APK](https://github.com/NoticedXAaryan/Geosnap/releases/download/android-preview-v1.0.0/geosnap-preview.apk) installs alongside the production app with separate local storage. GitHub release APKs are built from their release tags. To try changes ahead of a release, build from source.
+The public preview installs as **GeoSnap Preview** alongside the production app, with separate local storage. To upgrade from Preview 1.0.0, download and open the current APK while the old preview is still installed. Starting with Preview 1.1.0, the app checks GitHub for newer previews.
 
 ## Build and test
 
