@@ -42,28 +42,30 @@ import kotlin.math.hypot
  */
 @Composable
 fun HomeScreen(nav: NavHostController, dayFilter: String?, placeFilter: String?) {
-    var tab by rememberSaveable { mutableStateOf(HomeTab.Photos) }
+    val scope = rememberCoroutineScope()
+    // Photos and Places sit side by side in a pager: swipe between them, or tap the bar.
+    var savedPage by rememberSaveable { mutableStateOf(0) }
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = savedPage) { 2 }
+    LaunchedEffect(pager.currentPage) { savedPage = pager.currentPage }
+    val tab = if (pager.currentPage == 0) HomeTab.Photos else HomeTab.Places
     val haze = rememberHazeState()
     val disc = remember { Animatable(0f) }
     var discCentre by remember { mutableStateOf(Offset.Zero) }
-    val scope = rememberCoroutineScope()
 
     // Back on Places returns to Photos before leaving the app.
-    BackHandler(enabled = tab != HomeTab.Photos) { tab = HomeTab.Photos }
+    BackHandler(enabled = tab != HomeTab.Photos) { scope.launch { pager.animateScrollToPage(0) } }
     // Reset the camera transition when we come back.
     LaunchedEffect(nav.currentBackStackEntry) { disc.snapTo(0f) }
 
     ProvideGlass(haze) {
         Box(Modifier.fillMaxSize()) {
-            AnimatedContent(tab, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }, label = "tabs") { t ->
-                when (t) {
-                    HomeTab.Photos -> PhotosScreen(nav, dayFilter, placeFilter)
-                    HomeTab.Places -> PlacesScreen(nav)
-                }
+            androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
+                if (page == 0) PhotosScreen(nav, dayFilter, placeFilter) else PlacesScreen(nav)
             }
+            UpdateBanner(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
             GeoTabBar(
-                active = tab,
-                onTab = { tab = it },
+                position = pager.currentPage + pager.currentPageOffsetFraction,
+                onTab = { t -> scope.launch { pager.animateScrollToPage(if (t == HomeTab.Photos) 0 else 1) } },
                 onCamera = { centre ->
                     discCentre = centre
                     scope.launch {

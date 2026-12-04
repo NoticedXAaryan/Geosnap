@@ -147,6 +147,17 @@ data class Preferences(
     val flashMode: FlashMode = FlashMode.Off,
     val stampShowCoordinates: Boolean = true,
     val stampShowTime: Boolean = true,
+    val stampShowAddress: Boolean = true,
+    val stampShowMap: Boolean = true,
+    val stampShowWeather: Boolean = true,
+    val stampShowTemperature: Boolean = true,
+    val stampShowCondition: Boolean = true,
+    val stampShowWind: Boolean = true,
+    val stampShowHumidity: Boolean = true,
+    /** Show the user's own logo (stored by LogoStore) inside the stamp. */
+    val stampShowLogo: Boolean = false,
+    /** The camera's one-time gesture tips were dismissed. */
+    val cameraHintsSeen: Boolean = false,
     val librarySave: LibrarySaveMode = LibrarySaveMode.Stamped,
     val onlineLookup: Boolean = true,
     val reviewAfterCapture: Boolean = false,

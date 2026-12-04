@@ -1,5 +1,8 @@
 package com.geosnap.app.core.geo
 
+import kotlinx.coroutines.async
+import com.geosnap.app.core.model.PlaceSource
+
 import android.content.Context
 import android.location.Address
 import android.location.Geocoder
@@ -48,14 +51,35 @@ class Http(context: Context) {
 
 /** Reverse geocoding: Nominatim (rate-limited, identified) first, then the phone's own geocoder. */
 class PlaceLookup(private val context: Context, private val http: Http) {
+    val places = GooglePlaces(context, http)
     private val nominatimLock = Mutex()
     private var lastNominatimAt = 0L
     val hasDeviceGeocoder: Boolean get() = Geocoder.isPresent()
 
-    suspend fun resolve(latitude: Double, longitude: Double, online: Boolean): ResolvedPlace? {
-        if (online) nominatim(latitude, longitude)?.let { return it }
-        return device(latitude, longitude)
+    /**
+     * Address from OSM / the phone's geocoder, then — when a Google key is configured — the venue the
+     * photographer is standing in (nearest real place inside the GPS accuracy) replaces the road name.
+     */
+    suspend fun resolve(latitude: Double, longitude: Double, online: Boolean, accuracyM: Double? = null): ResolvedPlace? = kotlinx.coroutines.coroutineScope {
+        // Venue candidates: Google Places when keyed, otherwise OpenStreetMap's named places (Overpass).
+        val venues = if (!online) null else async { if (places.available) places.nearby(latitude, longitude, accuracyM) else OsmVenues.nearby(http, latitude, longitude, accuracyM) }
+        val base = (if (online) nominatim(latitude, longitude) else null) ?: device(latitude, longitude)
+        val venue = venues?.await()?.let { VenuePick.choose(it, latitude, longitude, accuracyM) }
+        if (venue == null) return@coroutineScope base
+        val city = base?.city
+        ResolvedPlace(
+            label = if (city != null && !venue.name.contains(city, ignoreCase = true)) "${venue.name}, $city" else venue.name,
+            address = listOfNotNull(venue.name, venue.address ?: base?.address).distinct().joinToString(", "),
+            city = city, region = base?.region, country = base?.country,
+            source = if (places.available) PlaceSource.Google else PlaceSource.Nominatim,
+            resolvedAt = java.time.Instant.now().toString(),
+            forLatitude = latitude, forLongitude = longitude,
+        )
     }
+
+    /** Candidates for "Change place": nearby venues, nearest first. Empty without a Google key. */
+    suspend fun nearbyVenues(latitude: Double, longitude: Double, accuracyM: Double?): List<Venue> =
+        if (places.available) places.nearby(latitude, longitude, accuracyM) else OsmVenues.nearby(http, latitude, longitude, accuracyM)
 
     private suspend fun nominatim(latitude: Double, longitude: Double): ResolvedPlace? = nominatimLock.withLock {
         val wait = lastNominatimAt + GeocodeParse.NOMINATIM_MIN_INTERVAL_MS - System.currentTimeMillis()

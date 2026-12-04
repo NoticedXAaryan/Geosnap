@@ -137,7 +137,7 @@ class CaptureSaver(
             weather.fetch(fix.latitude, fix.longitude)?.let { w -> c = c.copy(weather = w); repo.update(id) { it.copy(weather = w) } }
         }
         if (fix != null && c.place == null) {
-            location.resolve(fix.latitude, fix.longitude)?.let { pl -> c = c.copy(place = pl); repo.update(id) { it.copy(place = pl) } }
+            location.resolve(fix.latitude, fix.longitude, fix.accuracy)?.let { pl -> c = c.copy(place = pl); repo.update(id) { it.copy(place = pl) } }
         }
         val original = CaptureRepository.fileOf(c.uri) ?: return
         val stamped: File? = runCatching {
@@ -146,7 +146,8 @@ class CaptureSaver(
                 MediaKind.Video -> if (p.stampVideos) burnVideo(c, original, p) else null
             }
         }.getOrNull()
-        val thumb = runCatching { makeThumb(c, stamped ?: original) }.getOrNull()
+        // Thumbnails come from the original: a stamp shrunk to tile size is just noise.
+        val thumb = runCatching { makeThumb(c, original) }.getOrNull()
         val name = FileNames.forCapture(describePlace(c).primary.takeIf { describePlace(c).locationVisible }, c.capturedAt, c.tzOffsetMinutes, c.kind)
         val albumId = if (c.albumAssetId == null) runCatching { saveToAlbum(c, p, original, stamped, name) }.getOrNull() else c.albumAssetId
         repo.update(id) {
@@ -205,7 +206,18 @@ class CaptureSaver(
                 val edited = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(original)))
                     .setEffects(Effects(ImmutableList.of(), ImmutableList.of<androidx.media3.common.Effect>(OverlayEffect(ImmutableList.of<androidx.media3.effect.TextureOverlay>(overlay)))))
                     .build()
+                // Keep the original's bitrate: the encoder default is noticeably softer than CameraX's recording.
+                val srcBitrate = runCatching {
+                    MediaMetadataRetriever().let { r -> try { r.setDataSource(original.absolutePath); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull() } finally { r.release() } }
+                }.getOrNull()
                 val t = Transformer.Builder(context)
+                    .apply {
+                        if (srcBitrate != null && srcBitrate > 0) setEncoderFactory(
+                            androidx.media3.transformer.DefaultEncoderFactory.Builder(context)
+                                .setRequestedVideoEncoderSettings(androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(srcBitrate).build())
+                                .build(),
+                        )
+                    }
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (cont.isActive) cont.resume(true) }
                         override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { if (cont.isActive) cont.resume(false) }

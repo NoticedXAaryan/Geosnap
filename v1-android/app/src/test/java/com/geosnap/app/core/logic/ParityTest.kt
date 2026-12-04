@@ -173,7 +173,7 @@ class ParityTest {
             buildCameraChip(perm, fix, place, null, DistanceUnit.Metric, nowMs)
         assertEquals(CameraChip(ChipStatus.Ready, "MG Road, Pune · ±12 m"), chip())
         assertEquals(ChipStatus.Getting, chip(fix = null).status)
-        assertEquals("Location off", chip(perm = PermissionState.Denied).label)
+        assertEquals("Location off · Tap to allow", chip(perm = PermissionState.Denied).label)
         assertEquals(ChipStatus.Stale, chip(fix = fixAt(60_000)).status)
         assertEquals("GPS updated 1 min ago", chip(fix = fixAt(60_000)).label)
         assertEquals("Finding address… · ±12 m", chip(place = null).label)

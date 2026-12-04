@@ -1,5 +1,12 @@
 package com.geosnap.app.feature.viewer
 
+import kotlin.math.roundToInt
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -88,7 +95,7 @@ import com.geosnap.app.core.logic.describeFix
 import com.geosnap.app.core.logic.describePlace
 import com.geosnap.app.core.logic.formatCaptureTime
 import com.geosnap.app.core.map.MapPin
-import com.geosnap.app.core.map.OsmMap
+import com.geosnap.app.core.map.GeoMap
 import com.geosnap.app.core.media.CaptureSaver
 import com.geosnap.app.core.media.Share
 import com.geosnap.app.core.model.Capture
@@ -134,7 +141,7 @@ fun ViewerScreen(nav: NavHostController, id: String) {
         val f = item.fix ?: return
         lookingUp = true
         scope.launch {
-            val r = app.location.resolve(f.latitude, f.longitude)
+            val r = app.location.resolve(f.latitude, f.longitude, f.accuracy)
             lookingUp = false
             if (r != null) { app.captures.update(item.id) { it.copy(place = r) }; app.saver.restamp(item.id) }
             else message = "No address found. Check your connection and try again."
@@ -179,9 +186,13 @@ fun ViewerScreen(nav: NavHostController, id: String) {
                 Box(Modifier.size(46.dp).springPress(onClick = back, scaleTo = 0.9f, label = "Back").clip(RoundedCornerShape(16.dp)).background(CameraColors.glass).border(0.5.dp, CameraColors.glassBorder, RoundedCornerShape(16.dp)).testTag("media-back"), contentAlignment = Alignment.Center) {
                     GeoIconView(Icons.back, 22.dp, Color.White)
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Change place") { placeOpen = true }.padding(vertical = 2.dp).testTag("media-title"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Text(place.primary, style = Geo.t.heading.copy(fontFamily = Sora, fontSize = 16.sp, letterSpacing = (-0.2).sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(formatCaptureTime(item.capturedAt, item.tzOffsetMinutes), style = Geo.t.caption.copy(fontSize = 12.sp, color = Color(0xB8FFFFFF)), maxLines = 1)
+                    Text("Wrong place? Tap to change", style = Geo.t.caption.copy(fontSize = 11.sp, color = Color(0xFFF5C451)), maxLines = 1)
                 }
                 if (item.stampedUri != null || item.kind == MediaKind.Photo) {
                     Box(
@@ -293,10 +304,28 @@ private fun ZoomableImage(file: java.io.File?, description: String, onTap: () ->
                 detectTapGestures(onTap = { onTap() }, onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f })
             }
             .pointerInput(file) {
-                detectTransformGestures(panZoomLock = true) { _, pan, zoom, _ ->
-                    val next = (scale * zoom).coerceIn(1f, 6f)
-                    scale = next
-                    offset = if (next == 1f) Offset.Zero else offset + pan
+                // Only claim the gesture for pinches, or for panning while zoomed in. A one-finger swipe
+                // at normal size is left unconsumed so the pager can move to the next photo.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val pressed = ev.changes.count { it.pressed }
+                        if (pressed == 0) break
+                        val zoom = ev.calculateZoom()
+                        val pan = ev.calculatePan()
+                        if (pressed >= 2 || scale > 1.01f) {
+                            val next = (scale * zoom).coerceIn(1f, 6f)
+                            scale = next
+                            // Keep the image covering the screen edge while panning.
+                            val maxX = size.width * (next - 1f) / 2f
+                            val maxY = size.height * (next - 1f) / 2f
+                            offset = if (next <= 1.01f) Offset.Zero else Offset((offset.x + pan.x).coerceIn(-maxX, maxX), (offset.y + pan.y).coerceIn(-maxY, maxY))
+                            // At the edge of a zoomed photo, let a horizontal swipe through to the pager.
+                            val atEdge = pressed == 1 && ((pan.x > 0 && offset.x >= maxX) || (pan.x < 0 && offset.x <= -maxX))
+                            if (!atEdge) ev.changes.forEach { it.consume() }
+                        }
+                    }
                 }
             },
         contentAlignment = Alignment.Center,
@@ -327,7 +356,7 @@ private fun DetailsSheet(item: Capture, lookingUp: Boolean, onClose: () -> Unit,
         if (fix != null && place.locationVisible) {
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.testTag("media-location-card")) {
                 Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Radius.lg)).background(Color(0x1F7F7F7F))) {
-                    if (mapReady) OsmMap(listOf(MapPin(item.id, fix.latitude, fix.longitude)), Modifier.fillMaxSize(), style = p.mapStyle, accuracyMeters = fix.accuracy)
+                    if (mapReady) GeoMap(listOf(MapPin(item.id, fix.latitude, fix.longitude)), Modifier.fillMaxSize().testTag("media-map"), style = p.mapStyle, accuracyMeters = fix.accuracy)
                 }
                 Text(place.primary, style = Geo.t.label)
                 Text(describeFix(fix, item.fixStatus, item.fixAgeMs, p.units) + if (item.placeConfirmedAt != null) " · Confirmed by you" else "", style = Geo.t.caption)
@@ -381,6 +410,19 @@ private fun PlaceEditorSheet(capture: Capture, lookingUp: Boolean, onClose: () -
         val pl = capture.place
         if (pl != null) Option(Icons.pin, pl.label, "Suggested · ${pl.address}", current == PlaceKind.Matched || current == PlaceKind.Near, "place-option-suggested") { onApply(null) }
         else if (fix != null) GeoButton(if (lookingUp) "Looking up…" else "Look up address", onLookup, icon = Icons.refresh, variant = ButtonVariant.Tonal, loading = lookingUp, modifier = Modifier.fillMaxWidth(), testTag = "place-lookup")
+        // Real venues around the shutter point, nearest first: one tap names the photo after the right place.
+        val app = LocalApp.current
+        var venues by remember(capture.id) { mutableStateOf<List<com.geosnap.app.core.geo.Venue>>(emptyList()) }
+        LaunchedEffect(capture.id) { if (fix != null) venues = app.location.nearbyVenues(fix.latitude, fix.longitude, fix.accuracy).take(6) }
+        if (venues.isNotEmpty()) {
+            Text("Places nearby", style = Geo.t.label, modifier = Modifier.padding(top = Space.sm))
+            venues.forEach { v ->
+                val chosen = capture.override?.kind == PlaceOverride.CUSTOM && capture.override.label == v.name
+                Option(Icons.pin, v.name, "${v.distanceM.roundToInt()} m away${v.address?.let { " · $it" } ?: ""}", chosen, "place-venue-${v.name.hashCode()}") {
+                    onApply(PlaceOverride(PlaceOverride.CUSTOM, v.name, now()))
+                }
+            }
+        }
         if (fix != null) Option(Icons.globe, "Coordinates only", GeoMath.formatLatLng(fix.latitude, fix.longitude), current == PlaceKind.Coordinates, "place-option-coordinates") { onApply(PlaceOverride(PlaceOverride.COORDINATES, null, now())) }
         Option(Icons.eyeOff, "Hide location", "Not shown on the stamp, map, or exports", current == PlaceKind.Hidden, "place-option-hidden") { onApply(PlaceOverride(PlaceOverride.HIDDEN, null, now())) }
         Column(verticalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(top = Space.sm)) {

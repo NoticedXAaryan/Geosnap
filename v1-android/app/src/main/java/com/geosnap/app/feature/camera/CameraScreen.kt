@@ -33,8 +33,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.draw.blur
+import androidx.activity.result.IntentSenderRequest
+import android.view.OrientationEventListener
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +89,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -233,6 +242,19 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     var savedPulse by remember { mutableIntStateOf(0) }
     var focusAt by remember { mutableStateOf<Offset?>(null) }
     var proSettings by remember { mutableStateOf(ProSettings()) }
+    var locked by remember { mutableStateOf(false) }
+    var evPulse by remember { mutableIntStateOf(0) }
+    var evAnchor by remember { mutableStateOf<Offset?>(null) }
+    var lastTapAt by remember { mutableLongStateOf(0L) }
+    var lastTapPos by remember { mutableStateOf(Offset.Zero) }
+    var frozen by remember { mutableStateOf<ImageBitmap?>(null) }
+    var askedServices by remember { mutableStateOf(false) }
+    val recordedMs by engine.recordedMs.collectAsStateWithLifecycle()
+    val recPaused by engine.paused.collectAsStateWithLifecycle()
+    val servicesOn by app.location.servicesOn.collectAsStateWithLifecycle()
+    val precise by app.location.precise.collectAsStateWithLifecycle()
+    // Device orientation with the UI locked to portrait: saved photos/videos follow how the phone is held.
+    var deviceRotation by remember { mutableIntStateOf(0) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var audioPermissionResult by remember { mutableStateOf<Boolean?>(null) }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -240,6 +262,54 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     }
     val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         app.location.onPermissionResult(r.values.any { it })
+    }
+    val servicesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        app.location.refreshPermission()
+    }
+    fun turnOnLocation() {
+        scope.launch {
+            val prompt = app.location.enableServicesPrompt()
+            if (prompt != null) servicesLauncher.launch(IntentSenderRequest.Builder(prompt).build())
+            else if (!app.location.servicesOn.value) context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        }
+    }
+    fun onLocationChip() {
+        when {
+            permission != PermissionState.Granted ->
+                locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            !servicesOn -> turnOnLocation()
+            !precise -> locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            else -> { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); app.location.refresh() }
+        }
+    }
+    // Location switched off on the phone: offer the one-tap "turn on" dialog once per camera session.
+    LaunchedEffect(permission, servicesOn) {
+        if (permission == PermissionState.Granted && !servicesOn && !askedServices) { askedServices = true; delay(600); turnOnLocation() }
+    }
+    DisposableEffect(Unit) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(o: Int) {
+                if (o == ORIENTATION_UNKNOWN) return
+                // Hysteresis: only switch when clearly past 45 degrees from the current quadrant.
+                val cur = deviceRotation
+                val diff = ((o - cur + 540) % 360) - 180
+                if (kotlin.math.abs(diff) < 60) return
+                deviceRotation = ((o + 45) / 90 % 4) * 90
+            }
+        }
+        if (listener.canDetectOrientation()) listener.enable()
+        onDispose { listener.disable() }
+    }
+    LaunchedEffect(deviceRotation, ready) { if (ready) engine.setDeviceRotation(deviceRotation) }
+    val iconTurn by animateFloatAsState(-deviceRotation.let { if (it == 270) -90 else it }.toFloat(), Motion.snappy(), label = "iconTurn")
+    fun switchCamera(nextMode: CamMode = mode, nextFront: Boolean = front) {
+        if (nextMode == mode && nextFront == front) return
+        if (recording || busy || countdown != null) return
+        // Hold the last frame (softened) while the camera rebinds, instead of flashing to black.
+        frozen = runCatching { previewView.bitmap?.asImageBitmap() }.getOrNull()
+        feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        mode = nextMode
+        front = nextFront
     }
 
     var previewStreaming by remember { mutableStateOf(false) }
@@ -250,6 +320,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         previewView.previewStreamState.observe(owner, observer)
         onDispose { previewView.previewStreamState.removeObserver(observer) }
     }
+    LaunchedEffect(previewStreaming) { if (previewStreaming) { delay(120); frozen = null } }
 
     // Live location while the camera is open.
     DisposableEffect(Unit) {
@@ -286,15 +357,17 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         blink = true
         captureKey++
         scope.launch {
-            delay(110); blink = false
+            delay(70); blink = false
         }
         scope.launch {
-            val ok = engine.takePhoto(file, snap.fix, p.mirrorFront, p.shutterSound)
-            busy = false
-            if (ok) {
+            // Free the shutter the moment the sensor has the frame; saving continues in the background.
+            val ok = engine.takePhoto(file, snap.fix, p.mirrorFront, p.shutterSound) {
+                busy = false
                 if (p.haptics) feedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                app.saver.onCaptured(id, MediaKind.Photo, file, snap, tripId = tripId)
-            } else error = "Capture failed. Try again."
+            }
+            busy = false
+            if (ok) app.saver.onCaptured(id, MediaKind.Photo, file, snap, tripId = tripId)
+            else error = "Capture failed. Try again."
         }
     }
 
@@ -358,15 +431,6 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         if (recording) stopVideo()
     }
 
-    fun autoPhoto() {
-        val automatic = ProSettings()
-        proSettings = automatic
-        engine.setPro(automatic)
-        engine.setZoomRatio(1f)
-        app.prefs.update { it.copy(photoQuality = PhotoQuality.Max, flashMode = FlashMode.Auto, cameraTimer = 0, photoProcessing = PhotoProcessing.Standard.name) }
-        panelOpen = false
-    }
-
     fun onShutter() {
         if (!ready || busy || (!previewStreaming && !recording)) return
         error = null
@@ -387,7 +451,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         }
     }
 
-    val chip = buildCameraChip(permission, fix, place, locError, p.units, now)
+    val chip = buildCameraChip(permission, fix, place, locError, p.units, now, servicesOn, precise)
     val stamp = remember(fix, place, permission, now / 1000, p) {
         val snap = snapshotAtShutter(fix, place, permission)
         buildStamp(StampInput(snap.fix, snap.fixStatus, snap.place, null, snap.capturedAt, snap.tzOffsetMinutes), StampOptions.from(p))
@@ -403,6 +467,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     val insetsTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val insetsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    LocalIconTurn.value = iconTurn
     BoxWithConstraints(Modifier.fillMaxSize().background(CameraColors.bg).testTag("camera-screen")) {
         val W = maxWidth
         val H = maxHeight
@@ -416,24 +481,86 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         val vfTop = if (fullBleed) maxOf(0.dp, (H - vfH) / 2) else topH + maxOf(0.dp, (free - vfH) / 2)
         val bottomInset = if (fullBleed) maxOf(0.dp, vfTop + vfH - (H - bottomH)) else 0.dp
 
-        // Viewfinder: exactly the saved frame, stamp included.
+        // Viewfinder: exactly the saved frame, stamp included. Morphs smoothly between photo and video shapes.
+        val aW by animateDpAsState(vfW, Motion.sheet(), label = "vfW")
+        val aH by animateDpAsState(vfH, Motion.sheet(), label = "vfH")
+        val aTop by animateDpAsState(vfTop, Motion.sheet(), label = "vfTop")
         Box(
-            Modifier.offset(x = (W - vfW) / 2, y = vfTop).size(vfW, vfH)
+            Modifier.offset(x = (W - aW) / 2, y = aTop).size(aW, aH)
                 .then(if (!fullBleed) Modifier.clip(RoundedCornerShape(26.dp)).border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(26.dp)) else Modifier)
                 .background(Color(0xFF111111))
-                .pointerInput(ready) {
-                    detectTransformGestures { _, _, gestureZoom, _ -> if (gestureZoom != 1f) engine.setZoomRatio(engine.zoom.value * gestureZoom) }
-                }
-                .pointerInput(ready) {
-                    detectTapGestures { o ->
-                        panelOpen = false
-                        engine.focusAt(previewView.meteringPointFactory.createPoint(o.x, o.y))
-                        focusAt = o
+                .pointerInput(ready, caps.evRange) {
+                    // One recognizer for the whole viewfinder so gestures never fight:
+                    // tap = focus · double-tap = switch lens · hold = AE/AF lock · drag up/down = exposure
+                    // · swipe sideways = photo/video · pinch = zoom.
+                    val slop = viewConfiguration.touchSlop
+                    val holdMs = viewConfiguration.longPressTimeoutMillis
+                    val doubleMs = viewConfiguration.doubleTapTimeoutMillis
+                    val evSpan = (caps.evRange.last - caps.evRange.first).coerceAtLeast(0)
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val start = down.position
+                        var kind = 0 // 0 undecided, 1 pinch, 2 exposure, 3 swipe, 4 hold
+                        var total = Offset.Zero
+                        val evStart = proSettings.ev
+                        while (true) {
+                            val ev = if (kind == 0) withTimeoutOrNull(holdMs) { awaitPointerEvent() } else awaitPointerEvent()
+                            if (ev == null) {
+                                kind = 4
+                                panelOpen = false
+                                engine.focusAt(previewView.meteringPointFactory.createPoint(start.x, start.y), lock = true)
+                                focusAt = start; locked = true; evAnchor = start
+                                feedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                continue
+                            }
+                            val pressed = ev.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+                            if (pressed.size >= 2) {
+                                kind = 1
+                                val z = ev.calculateZoom()
+                                if (z != 1f) engine.setZoomRatio(engine.zoom.value * z)
+                                ev.changes.forEach { it.consume() }
+                                continue
+                            }
+                            if (kind == 1) continue
+                            val ch = pressed.first()
+                            val d = ch.positionChange()
+                            total += d
+                            if (kind == 0 && total.getDistance() > slop) kind = if (kotlin.math.abs(total.y) > kotlin.math.abs(total.x)) 2 else 3
+                            if ((kind == 2 || kind == 4) && evSpan > 0 && kotlin.math.abs(total.y) > slop) {
+                                // Full exposure range across ~60% of the viewfinder height; up = brighter.
+                                val steps = (-total.y / (size.height * 0.6f) * evSpan).roundToInt()
+                                val v = engine.setExposureIndex(evStart + steps)
+                                if (v != proSettings.ev) { proSettings = proSettings.copy(ev = v); if (p.haptics) feedback.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+                                if (evAnchor == null) evAnchor = Offset(size.width / 2f, size.height / 2f)
+                                evPulse++
+                                ch.consume()
+                            } else if (kind == 3) ch.consume()
+                        }
+                        when (kind) {
+                            0 -> {
+                                val t = down.uptimeMillis
+                                if (t - lastTapAt < doubleMs && (start - lastTapPos).getDistance() < 120.dp.toPx()) {
+                                    lastTapAt = 0L
+                                    switchCamera(nextFront = !front)
+                                } else {
+                                    lastTapAt = t; lastTapPos = start
+                                    panelOpen = false
+                                    engine.focusAt(previewView.meteringPointFactory.createPoint(start.x, start.y))
+                                    focusAt = start; locked = false; evAnchor = start; evPulse++
+                                }
+                            }
+                            3 -> if (kotlin.math.abs(total.x) > 56.dp.toPx()) switchCamera(nextMode = if (total.x < 0) CamMode.Video else CamMode.Photo)
+                            else -> Unit
+                        }
                     }
                 },
         ) {
             AndroidView({ previewView }, Modifier.fillMaxSize())
-            if (!previewStreaming && error == null) {
+            AnimatedVisibility(frozen != null, Modifier.fillMaxSize(), enter = fadeIn(tween(60)), exit = fadeOut(tween(220))) {
+                frozen?.let { Image(it, null, Modifier.fillMaxSize().blur(18.dp), contentScale = ContentScale.Crop) }
+            }
+            if (!previewStreaming && error == null && frozen == null) {
                 Text("Starting camera…", color = Color.White, style = Geo.t.caption, modifier = Modifier.align(Alignment.Center))
             }
             if (p.cameraGrid) Canvas(Modifier.fillMaxSize()) {
@@ -444,9 +571,31 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                 }
             }
             if (p.cameraShowStamp) Canvas(Modifier.fillMaxSize().padding(bottom = bottomInset)) {
-                drawIntoCanvas { app.saver.renderer.draw(it.nativeCanvas, size.width, size.height, stamp, p.overlayStyle, p.overlayPosition, tiles, p.mapStyle) }
+                drawIntoCanvas {
+                    // Draw the stamp where it will land on the saved photo: along whichever edge is "down" right now.
+                    val nc = it.nativeCanvas
+                    val w = size.width; val h = size.height
+                    nc.save()
+                    when (deviceRotation) {
+                        90 -> { nc.translate(0f, h); nc.rotate(-90f) }
+                        270 -> { nc.translate(w, 0f); nc.rotate(90f) }
+                        180 -> { nc.translate(w, h); nc.rotate(180f) }
+                    }
+                    val sideways = deviceRotation == 90 || deviceRotation == 270
+                    app.saver.renderer.draw(nc, if (sideways) h else w, if (sideways) w else h, stamp, p.overlayStyle, p.overlayPosition, tiles, p.mapStyle)
+                    nc.restore()
+                }
             }
-            focusAt?.let { FocusRing(it) { focusAt = null } }
+            focusAt?.let { FocusRing(it, hold = locked) { if (!locked) focusAt = null } }
+            if (!p.cameraHintsSeen && ready) GestureTips(Modifier.align(Alignment.Center)) { app.prefs.update { it.copy(cameraHintsSeen = true) } }
+            ExposureBar(evAnchor, proSettings.ev * caps.evStep, caps.evRange.last * caps.evStep, evPulse, keep = locked)
+            // Unmistakable recording state: a pulsing red frame (amber when paused).
+            if (recording) RecordingFrame(recPaused)
+            if (locked) Text(
+                "AE/AF LOCK",
+                style = Geo.t.label.copy(fontSize = 11.sp, letterSpacing = 1.sp, color = Color(0xFF0C0C0E)),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(6.dp)).background(CameraColors.selected).padding(horizontal = 8.dp, vertical = 3.dp).testTag("ae-af-lock"),
+            )
             countdown?.let {
                 Text("$it", style = Geo.t.hero.copy(fontFamily = Sora, fontSize = 120.sp, color = Color.White), modifier = Modifier.align(Alignment.Center).semantics { liveRegion = LiveRegionMode.Assertive })
             }
@@ -462,29 +611,26 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                 GeoIconButton(Icons.close, "Close camera", close, variant = IconButtonVariant.Camera, enabled = !recording && !busy, testTag = "camera-close")
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     when {
-                        recording && busy -> Text("Saving video…", color = Color.White, style = Geo.t.caption)
-                        recording -> RecPill(recordingStart, now)
+                        recording && busy -> Text("Saving video…", color = Color.White, style = Geo.t.label.copy(fontSize = 15.sp))
+                        recording -> RecPill(recordedMs, recPaused)
+                        mode == CamMode.Video -> Text(
+                            "VIDEO · Tap the red button to record",
+                            style = Geo.t.label.copy(fontSize = 13.sp, color = Color.White),
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x99B3261E)).padding(horizontal = 12.dp, vertical = 7.dp).testTag("video-hint"),
+                        )
                         else -> LocationChip(
                             label = when {
                                 permission == PermissionState.Unknown -> "Tap to turn on location"
                                 // The stamp preview already shows the place; keep the chip short so location appears once.
-                                p.cameraShowStamp && fix != null && chip.status != ChipStatus.Stale -> GeoMath.formatAccuracy(fix?.accuracy, p.units)?.let { "GPS $it" } ?: "GPS"
+                                p.cameraShowStamp && fix != null && servicesOn && chip.status != ChipStatus.Stale -> GeoMath.formatAccuracy(fix?.accuracy, p.units)?.let { "GPS $it" } ?: "GPS"
                                 else -> chip.label
                             },
                             dot = dotColor(chip.status),
                             refreshing = refreshing,
-                            onClick = {
-                                when (permission) {
-                                    PermissionState.Granted -> { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); app.location.refresh() }
-                                    else -> locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                }
-                            },
+                            onClick = ::onLocationChip,
                         )
                     }
                     SavedBlink(savedPulse)
-                }
-                if (mode == CamMode.Photo) {
-                    GeoButton("Auto", ::autoPhoto, variant = ButtonVariant.Tonal, compact = true, enabled = ready && !busy && countdown == null, testTag = "camera-auto")
                 }
                 ChevronButton(panelOpen) { panelOpen = !panelOpen }
             }
@@ -518,20 +664,6 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
             }
         }
 
-        AnimatedVisibility(
-            panelOpen,
-            modifier = Modifier.padding(top = topH - 4.dp).padding(horizontal = Space.md),
-            enter = fadeIn(tween(160)) + slideInVertically(Motion.sheet()) { -it / 6 },
-            exit = fadeOut(tween(140)) + slideOutVertically(tween(140)) { -it / 8 },
-        ) {
-            ProPanel(
-                mode = mode, caps = caps, zoom = zoom, pro = proSettings,
-                onLinearZoom = engine::setLinearZoom,
-                onPro = { proSettings = it; engine.setPro(it) },
-                maxHeight = (H * 0.27f).coerceAtMost(190.dp),
-                onAllSettings = { panelOpen = false; nav.navigate(Routes.SETTINGS) },
-            )
-        }
 
         error?.let { msg ->
             Text(
@@ -549,9 +681,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
         ) {
             ZoomRow(caps, zoom, front) { r -> if (p.haptics) feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); engine.setZoomRatio(r) }
-            ModeSwitch(mode, enabled = !recording && !busy && countdown == null) { m ->
-                if (m != mode) { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); mode = m }
-            }
+            ModeSwitch(mode, enabled = !recording && !busy && countdown == null) { m -> switchCamera(nextMode = m) }
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 LastThumb(captures.firstOrNull(), savedPulse, enabled = !recording) {
                     val last = captures.firstOrNull()
@@ -575,19 +705,51 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                     },
                     onClick = ::onShutter,
                 )
-                Box(
-                    Modifier.size(54.dp).springPress(onClick = { front = !front }, scaleTo = Motion.SCALE_ICON, enabled = !recording && !busy, label = "Switch camera")
+                if (recording) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(
+                            Modifier.size(54.dp).springPress(onClick = { if (recPaused) engine.resumeRecording() else engine.pauseRecording() }, scaleTo = Motion.SCALE_ICON, enabled = !busy, label = if (recPaused) "Resume recording" else "Pause recording")
+                                .clip(CircleShape).background(if (recPaused) Color(0xFFF4C15D) else CameraColors.glass).border(0.5.dp, CameraColors.glassBorder, CircleShape).testTag("pause-recording"),
+                            contentAlignment = Alignment.Center,
+                        ) { GeoIconView(if (recPaused) Icons.play else Icons.pause, 24.dp, if (recPaused) Color(0xFF1A1406) else Color.White, filled = true) }
+                        Text(if (recPaused) "Resume" else "Pause", style = Geo.t.label.copy(fontSize = 12.sp, color = Color.White))
+                    }
+                } else Box(
+                    Modifier.size(54.dp).graphicsLayer { rotationZ = iconTurn }.springPress(onClick = { switchCamera(nextFront = !front) }, scaleTo = Motion.SCALE_ICON, enabled = !busy, label = "Switch camera")
                         .clip(CircleShape).background(CameraColors.glass).border(0.5.dp, CameraColors.glassBorder, CircleShape).testTag("flip-camera"),
                     contentAlignment = Alignment.Center,
                 ) { GeoIconView(Icons.flip, 24.dp, Color.White, contentDescription = "Switch camera") }
             }
-            Column(
+            if (mode == CamMode.Video) Text(
+                when { recording && busy -> "Saving…"; recording && recPaused -> "Paused · tap the square to finish"; recording -> "Recording · tap the square to stop"; else -> "Tap to start recording" },
+                style = Geo.t.label.copy(fontSize = 13.sp, color = if (recording && !recPaused) Color(0xFFFF6B5E) else Color(0xCCFFFFFF)),
+                modifier = Modifier.testTag("shutter-caption"),
+            )
+            if (!recording) Column(
                 Modifier.width(96.dp).height(30.dp).springPress(onClick = { drawerOpen = true }, enabled = !recording && !busy, label = "Show recent photos").testTag("camera-back-tab"),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
                 Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x59FFFFFF)))
                 GeoIconView(Icons.chevronUp, 18.dp, Color(0xCCFFFFFF))
             }
+        }
+        // Docked at the bottom, where the thumb already is; the viewfinder stays visible above it.
+        if (panelOpen) Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { panelOpen = false })
+        AnimatedVisibility(
+            panelOpen,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = insetsBottom + 8.dp).padding(horizontal = Space.sm),
+            enter = fadeIn(tween(160)) + slideInVertically(Motion.sheet()) { it / 3 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 3 },
+        ) {
+            ProPanel(
+                mode = mode, caps = caps, zoom = zoom, pro = proSettings,
+                onLinearZoom = engine::setLinearZoom,
+                onPro = { proSettings = it; engine.setPro(it) },
+                maxHeight = (H * 0.62f).coerceAtMost(560.dp),
+                onAllSettings = { panelOpen = false; nav.navigate(Routes.SETTINGS) },
+                onClose = { panelOpen = false },
+                onReset = { val auto = ProSettings(); proSettings = auto; engine.setPro(auto); engine.setExposureIndex(0); engine.setZoomRatio(1f); locked = false },
+            )
         }
     }
 
@@ -614,17 +776,19 @@ private fun LocationChip(label: String, dot: Color, refreshing: Boolean, onClick
 
 /** Small recording indicator: blinking red dot and the elapsed time. */
 @Composable
-private fun RecPill(start: Long, now: Long) {
-    val s = ((now - start) / 1000).coerceAtLeast(0)
+private fun RecPill(recordedMs: Long, paused: Boolean) {
+    val s = (recordedMs / 1000).coerceAtLeast(0)
     val a by rememberInfiniteTransition(label = "rec").animateFloat(1f, 0.15f, infiniteRepeatable(tween(560), RepeatMode.Reverse), label = "a")
     Row(
-        Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(Color(0x99000000)).padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Recording, $s seconds" },
+        Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(if (paused) Color(0xFFF4C15D) else Color(0xFFD7263D)).padding(horizontal = 16.dp)
+            .testTag("rec-banner").semantics { liveRegion = LiveRegionMode.Polite; contentDescription = if (paused) "Recording paused at $s seconds" else "Recording, $s seconds" },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Box(Modifier.size(9.dp).alpha(a).clip(CircleShape).background(CameraColors.record))
-        Text("REC", style = Geo.t.label.copy(fontSize = 11.sp, color = Color.White, letterSpacing = 1.sp))
-        Text("%02d:%02d".format(s / 60, s % 60), style = Geo.t.meta.copy(fontFamily = SpaceMono, fontSize = 13.sp, color = Color.White))
+        val fg = if (paused) Color(0xFF1A1406) else Color.White
+        Box(Modifier.size(12.dp).alpha(if (paused) 1f else a).clip(CircleShape).background(fg))
+        Text(if (paused) "PAUSED" else "RECORDING", style = Geo.t.label.copy(fontSize = 15.sp, color = fg, letterSpacing = 1.sp))
+        Text("%02d:%02d".format(s / 60, s % 60), style = Geo.t.meta.copy(fontFamily = SpaceMono, fontSize = 16.sp, color = fg))
     }
 }
 
@@ -641,12 +805,12 @@ private fun SavedBlink(pulse: Int) {
         visible = false
     }
     if (visible) Row(
-        Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(Color(0xE6101A12)).padding(horizontal = 12.dp).alpha(a.value.coerceAtLeast(0.6f)).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Saved" },
+        Modifier.height(44.dp).widthIn(min = 150.dp).clip(RoundedCornerShape(50)).background(Color(0xFF12301A)).padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Saved" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Box(Modifier.size(9.dp).alpha(a.value).clip(CircleShape).background(Color(0xFF34C759)))
-        Text("Saved", style = Geo.t.label.copy(fontSize = 12.sp, color = Color.White))
+        Box(Modifier.size(10.dp).alpha(a.value.coerceAtLeast(0.4f)).clip(CircleShape).background(Color(0xFF34C759)))
+        Text("Saved", style = Geo.t.label.copy(fontSize = 15.sp, color = Color.White))
     }
 }
 
@@ -665,7 +829,7 @@ private fun ChevronButton(open: Boolean, onClick: () -> Unit) {
 private fun androidx.compose.foundation.layout.RowScope.Quick(icon: GeoIcon, label: String, active: Boolean, a11y: String, enabled: Boolean = true, testTag: String? = null, onClick: () -> Unit) {
     val tint by animateColorAsState(if (active) CameraColors.selected else Color.White, label = "q")
     Column(
-        Modifier.weight(1f).fillMaxSize().springPress(onClick = onClick, scaleTo = Motion.SCALE_ICON, enabled = enabled, label = "$a11y: $label")
+        Modifier.weight(1f).fillMaxSize().graphicsLayer { rotationZ = LocalIconTurn.value }.springPress(onClick = onClick, scaleTo = Motion.SCALE_ICON, enabled = enabled, label = "$a11y: $label")
             .alpha(if (enabled) 1f else 0.35f).then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .semantics { contentDescription = "$a11y: $label" },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -677,12 +841,14 @@ private fun androidx.compose.foundation.layout.RowScope.Quick(icon: GeoIcon, lab
 }
 
 @Composable
-private fun FocusRing(at: Offset, onDone: () -> Unit) {
+private fun FocusRing(at: Offset, hold: Boolean = false, onDone: () -> Unit) {
     val s = remember(at) { Animatable(1.4f) }
     val a = remember(at) { Animatable(1f) }
-    LaunchedEffect(at) {
+    LaunchedEffect(at, hold) {
+        a.snapTo(1f)
         s.animateTo(1f, Motion.snappy())
-        delay(700)
+        if (hold) return@LaunchedEffect
+        delay(1400)
         a.animateTo(0f, tween(250))
         onDone()
     }
@@ -700,17 +866,13 @@ private fun formatZoom(r: Float): String {
 /** Real zoom presets for this lens: .5 (when the phone has an ultra-wide), 1, 2, 5 (when it reaches). */
 @Composable
 private fun ZoomRow(caps: CameraCaps, zoom: Float, front: Boolean, onZoom: (Float) -> Unit) {
-    val steps = buildList {
-        if (!front && caps.minZoom <= 0.6f) add(caps.minZoom.coerceAtLeast(0.5f))
-        add(1f)
-        if (caps.maxZoom >= 2f) add(2f)
-        if (caps.maxZoom >= 5f) add(5f) else if (caps.maxZoom >= 3f) add(3f)
-    }
+    val steps = ZoomStops.presets(caps.opticalStops, caps.minZoom, caps.maxZoom, front)
     Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0x14FFFFFF)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         steps.forEachIndexed { i, r ->
             val next = steps.getOrNull(i + 1) ?: Float.MAX_VALUE
             val active = zoom >= r - 0.05f && zoom < next - 0.05f
-            val label = if (active && kotlin.math.abs(zoom - r) > 0.05f) formatZoom(zoom) else if (r < 1f) ".5" else "${r.toInt()}${if (active) "×" else ""}"
+            val base = formatZoom(r).removeSuffix("×")
+            val label = if (active && kotlin.math.abs(zoom - r) > 0.05f) formatZoom(zoom) else "$base${if (active) "×" else ""}"
             Box(
                 Modifier.widthIn(min = 38.dp).height(34.dp).clip(RoundedCornerShape(17.dp)).background(if (active) Color(0x2EFFFFFF) else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onZoom(r) }.padding(horizontal = 6.dp)
@@ -764,20 +926,42 @@ private val SHUTTER_SPEEDS = listOf(1 / 8000.0, 1 / 4000.0, 1 / 2000.0, 1 / 1000
 private fun shutterLabel(s: Double) = if (s >= 1) "${s.toInt()}s" else "1/${(1 / s).roundToInt()}"
 
 @Composable
-private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSettings, onLinearZoom: (Float) -> Unit, onPro: (ProSettings) -> Unit, maxHeight: Dp, onAllSettings: () -> Unit) {
+private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSettings, onLinearZoom: (Float) -> Unit, onPro: (ProSettings) -> Unit, maxHeight: Dp, onAllSettings: () -> Unit, onClose: () -> Unit, onReset: () -> Unit) {
     val app = LocalApp.current
     val p by app.prefs.prefs.collectAsStateWithLifecycle()
-    var group by remember { mutableStateOf("light") }
+    var group by remember { mutableStateOf("basics") }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xEB16161A))
-            .border(0.5.dp, CameraColors.glassBorder, RoundedCornerShape(24.dp))
-            .heightIn(max = maxHeight).padding(horizontal = Space.md, vertical = Space.sm).testTag("camera-pro-panel"),
-        verticalArrangement = Arrangement.spacedBy(Space.sm),
+        Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color(0xFF141417))
+            .border(0.5.dp, CameraColors.glassBorder, RoundedCornerShape(28.dp))
+            .heightIn(max = maxHeight).padding(horizontal = Space.lg, vertical = Space.md).testTag("camera-pro-panel"),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Seg(listOf("light" to "Light", "focus" to "Focus", "format" to "Format"), group, testTag = "pro-group") { group = it }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Camera settings", style = Geo.t.heading.copy(fontSize = 17.sp, color = Color.White), modifier = Modifier.weight(1f))
+            Text(
+                "Reset all", style = Geo.t.label.copy(fontSize = 13.sp, color = CameraColors.selected),
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onReset).padding(horizontal = 12.dp, vertical = 8.dp).testTag("pro-reset"),
+            )
+            GeoIconButton(Icons.close, "Close camera settings", onClose, size = 40.dp, color = Color.White, testTag = "pro-close")
+        }
+        Seg(listOf("basics" to "Basics", "light" to "Light", "focus" to "Focus & zoom"), group, testTag = "pro-group", tall = true) { group = it }
         androidx.compose.runtime.key(group) {
           Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        if (group == "format" && mode == CamMode.Photo && caps.processingModes.size > 1) PanelRow("Camera processing") {
+        if (group == "basics") {
+            val styles = listOf(OverlayStyle.Map to "Map card", OverlayStyle.Pill to "Pill", OverlayStyle.Card to "Card", OverlayStyle.Bold to "Bold", OverlayStyle.Compact to "Compact", OverlayStyle.Minimal to "Minimal")
+            PanelRow("Stamp style") {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    styles.forEach { (v, l) -> CamChip(l, p.overlayStyle == v, "stamp-style-${v.name.lowercase()}") { app.prefs.update { it.copy(overlayStyle = v) } } }
+                }
+            }
+            PanelRow("File new captures under") {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CamChip("Unfiled", p.activeTripId == null, "trip-none") { app.prefs.update { it.copy(activeTripId = null) } }
+                    p.trips.forEach { t -> CamChip(t.title, p.activeTripId == t.id, "trip-${t.id}") { app.prefs.update { it.copy(activeTripId = t.id) } } }
+                }
+            }
+        }
+        if (group == "basics" && mode == CamMode.Photo && caps.processingModes.size > 1) PanelRow("Camera processing") {
             Seg(caps.processingModes.map { it.name to it.title }, caps.processing.name, testTag = "camera-processing") { choice ->
                 app.prefs.update { it.copy(photoProcessing = choice) }
             }
@@ -829,7 +1013,7 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
             android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT to "Tube",
         ).filter { it.first in caps.awbModes }
         if (group == "light" && caps.processing == PhotoProcessing.Standard && wb.size > 1) PanelRow("White balance") { Seg(wb.map { it.first.toString() to it.second }, pro.awbMode.toString(), testTag = "wb") { onPro(pro.copy(awbMode = it.toInt())) } }
-        if (group == "format") {
+        if (group == "basics") {
         if (mode == CamMode.Photo) {
             PanelRow("Quality") { Seg(listOf("max" to "Best", "balanced" to "Smaller files"), if (p.photoQuality == PhotoQuality.Max) "max" else "balanced", testTag = "photo-quality") { v -> app.prefs.update { it.copy(photoQuality = if (v == "max") PhotoQuality.Max else PhotoQuality.Balanced) } } }
         } else {
@@ -847,10 +1031,10 @@ private fun ProPanel(mode: CamMode, caps: CameraCaps, zoom: Float, pro: ProSetti
 
 @Composable
 private fun PanelRow(label: String, value: String? = null, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = Geo.t.label.copy(fontSize = 12.sp, letterSpacing = 0.4.sp, color = Color(0xA6FFFFFF)))
-            if (value != null) Text(value, style = Geo.t.meta.copy(fontSize = 12.sp, color = CameraColors.selected))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x0FFFFFFF)).padding(horizontal = Space.md, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = Geo.t.label.copy(fontSize = 15.sp, color = Color.White))
+            if (value != null) Text(value, style = Geo.t.meta.copy(fontSize = 14.sp, color = CameraColors.selected))
         }
         content()
     }
@@ -859,24 +1043,34 @@ private fun PanelRow(label: String, value: String? = null, content: @Composable 
 @Composable
 private fun AutoOr(manual: Boolean, onAuto: () -> Unit, onManual: () -> Unit, slider: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Seg(listOf("auto" to "Auto", "manual" to "Manual"), if (manual) "manual" else "auto") { if (it == "auto") onAuto() else onManual() }
+        // One clear switch: "Automatic" on by default; turn it off to set the value yourself.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Switch) { if (manual) onAuto() else onManual() }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(if (manual) "Manual — drag to adjust" else "Automatic", style = Geo.t.body.copy(fontSize = 14.sp, color = Color(0xCCFFFFFF)), modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(
+                checked = !manual, onCheckedChange = { if (it) onAuto() else onManual() },
+                colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = CameraColors.selected, checkedThumbColor = Color(0xFF1A1406)),
+            )
+        }
         if (manual) slider()
     }
 }
 
 @Composable
-private fun Seg(options: List<Pair<String, String>>, value: String, testTag: String? = null, onChange: (String) -> Unit) {
+private fun Seg(options: List<Pair<String, String>>, value: String, testTag: String? = null, tall: Boolean = false, onChange: (String) -> Unit) {
     val feedback = LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0x14FFFFFF)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         options.forEach { (v, l) ->
             val on = v == value
             Box(
-                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(50)).background(if (on) Color(0x2EFFFFFF) else Color.Transparent)
+                Modifier.weight(1f).height(if (tall) 42.dp else 36.dp).clip(RoundedCornerShape(50)).background(if (on) Color(0x2EFFFFFF) else Color.Transparent)
                     .clickable(role = Role.RadioButton) { if (!on) feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); onChange(v) }
                     .then(if (testTag != null) Modifier.testTag("$testTag-$v") else Modifier).padding(horizontal = 6.dp)
                     .semantics { stateDescription = if (on) "Selected" else "" },
                 contentAlignment = Alignment.Center,
-            ) { Text(l, style = Geo.t.label.copy(fontSize = 12.5.sp, color = if (on) CameraColors.selected else Color(0xB3FFFFFF)), maxLines = 1) }
+            ) { Text(l, style = Geo.t.label.copy(fontSize = if (tall) 14.sp else 13.sp, color = if (on) CameraColors.selected else Color(0xB3FFFFFF)), maxLines = 1) }
         }
     }
 }
@@ -887,7 +1081,7 @@ private fun CamSlider(value: Float, onChange: (Float) -> Unit, steps: Int = 0, t
         value = value.coerceIn(0f, 1f),
         onValueChange = onChange,
         steps = steps.coerceAtLeast(0),
-        modifier = Modifier.fillMaxWidth().height(34.dp).then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        modifier = Modifier.fillMaxWidth().height(40.dp).then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
         colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = CameraColors.selected, inactiveTrackColor = Color(0x2EFFFFFF), activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
     )
 }
@@ -961,5 +1155,85 @@ private fun CameraPermissionGate(blocked: Boolean, onAllow: () -> Unit, onAll: (
                 }
             },
         )
+    }
+}
+
+/** Current rotation for camera icons, so they turn upright when the phone is held sideways. */
+private val LocalIconTurn = androidx.compose.runtime.mutableFloatStateOf(0f)
+
+/** Sun slider beside the focus point while exposure is being dragged. */
+@Composable
+private fun ExposureBar(anchor: Offset?, ev: Float, maxEv: Float, pulse: Int, keep: Boolean) {
+    if (anchor == null || maxEv <= 0f) return
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(pulse, keep) {
+        if (pulse == 0) return@LaunchedEffect
+        visible = true
+        if (!keep) { delay(1600); visible = false }
+    }
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "evA")
+    if (alpha == 0f) return
+    val density = LocalDensity.current
+    val half = with(density) { 64.dp.toPx() }
+    val gap = with(density) { 52.dp.toPx() }
+    BoxWithConstraints(Modifier.fillMaxSize().alpha(alpha)) {
+        val w = with(density) { maxWidth.toPx() }
+        val x = if (anchor.x + gap + 30 > w) anchor.x - gap else anchor.x + gap
+        val y = anchor.y - (ev / maxEv).coerceIn(-1f, 1f) * half
+        Canvas(Modifier.fillMaxSize()) {
+            val line = CameraColors.selected.copy(alpha = 0.85f)
+            drawLine(line, Offset(x, anchor.y - half), Offset(x, y - 16f), 2.5f)
+            drawLine(line, Offset(x, y + 16f), Offset(x, anchor.y + half), 2.5f)
+        }
+        GeoIconView(Icons.sun, 22.dp, CameraColors.selected, filled = true, modifier = Modifier.offset(with(density) { (x - 11.dp.toPx()).toDp() }, with(density) { (y - 11.dp.toPx()).toDp() }))
+        if (kotlin.math.abs(ev) > 0.01f) Text(
+            (if (ev > 0) "+" else "") + "%.1f".format(ev),
+            style = Geo.t.meta.copy(fontSize = 12.sp, color = CameraColors.selected),
+            modifier = Modifier.offset(with(density) { (x + 16.dp.toPx()).toDp() }, with(density) { (y - 9.dp.toPx()).toDp() }),
+        )
+    }
+}
+
+/** Thick red border that pulses while recording (steady amber when paused) — readable at a glance. */
+@Composable
+private fun RecordingFrame(paused: Boolean) {
+    val pulse by rememberInfiniteTransition(label = "recFrame").animateFloat(1f, 0.45f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "p")
+    val color = if (paused) Color(0xFFF4C15D) else CameraColors.record
+    Box(Modifier.fillMaxSize().border(5.dp, color.copy(alpha = if (paused) 1f else pulse)).testTag("recording-frame"))
+}
+
+@Composable
+private fun CamChip(label: String, on: Boolean, tag: String, onClick: () -> Unit) {
+    Text(
+        label,
+        style = Geo.t.label.copy(fontSize = 14.sp, color = if (on) Color(0xFF1A1406) else Color.White),
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) CameraColors.selected else Color(0x1FFFFFFF))
+            .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp).testTag(tag)
+            .semantics { stateDescription = if (on) "Selected" else "" },
+    )
+}
+
+/** Shown once: the gestures a "normal" camera has, spelled out in plain words. */
+@Composable
+private fun GestureTips(modifier: Modifier, onDone: () -> Unit) {
+    Column(
+        modifier.padding(Space.lg).clip(RoundedCornerShape(24.dp)).background(Color(0xE6101012)).padding(Space.lg).testTag("camera-tips"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Camera tips", style = Geo.t.heading.copy(fontSize = 18.sp, color = Color.White))
+        listOf(
+            "Tap" to "focus on that spot",
+            "Drag up or down" to "make it brighter or darker",
+            "Hold" to "lock focus and brightness",
+            "Swipe left or right" to "switch between photo and video",
+            "Double-tap" to "switch to the selfie camera",
+            "Pinch" to "zoom in or out",
+        ).forEach { (g, what) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(g, style = Geo.t.label.copy(fontSize = 15.sp, color = CameraColors.selected))
+                Text(what, style = Geo.t.body.copy(fontSize = 15.sp, color = Color.White))
+            }
+        }
+        GeoButton("Got it", onDone, modifier = Modifier.fillMaxWidth(), testTag = "camera-tips-done")
     }
 }

@@ -56,6 +56,28 @@ class LocationRepository(private val context: Context, private val scope: Corout
     val error: StateFlow<String?> = _error.asStateFlow()
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+    /** Device-wide location switch (quick settings). Tracked live while the camera watches. */
+    private val _servicesOn = MutableStateFlow(true)
+    val servicesOn: StateFlow<Boolean> = _servicesOn.asStateFlow()
+
+    private val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000)
+        .setMinUpdateIntervalMillis(500)
+        .setGranularity(com.google.android.gms.location.Granularity.GRANULARITY_FINE)
+        // Deliver the first reading straight away; better ones replace it as they arrive.
+        .setWaitForAccurateLocation(false)
+        .build()
+
+    private val providersReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: android.content.Intent?) {
+            val on = servicesOn()
+            if (on == _servicesOn.value) return
+            _servicesOn.value = on
+            _error.value = if (on) null else "Location is off"
+            // Restart so the provider picks up GPS immediately after the user switches it on.
+            if (on && watching) { stop(keepFix = true); start() }
+        }
+    }
+    private var receiverRegistered = false
 
     private val watchers = mutableSetOf<String>()
     private var watching = false
@@ -71,6 +93,7 @@ class LocationRepository(private val context: Context, private val scope: Corout
         val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
         val coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
         _precise.value = fine
+        _servicesOn.value = servicesOn()
         val state = if (fine || coarse) PermissionState.Granted else if (_permission.value == PermissionState.Unknown) PermissionState.Unknown else PermissionState.Denied
         _permission.value = state
         if (state == PermissionState.Granted && watchers.isNotEmpty()) start() else stop()
@@ -96,25 +119,30 @@ class LocationRepository(private val context: Context, private val scope: Corout
     private fun start() {
         if (watching || _permission.value != PermissionState.Granted) return
         watching = true
-        _error.value = if (servicesOn()) null else "Location is off"
-        // Seed only from a recent, precise fix; an old coarse one is what made places look far off.
-        fused.lastLocation.addOnSuccessListener { loc ->
-            if (loc != null && System.currentTimeMillis() - loc.time < 10_000 && loc.hasAccuracy() && loc.accuracy <= 50f) handle(loc.toFix(), force = false)
+        _servicesOn.value = servicesOn()
+        _error.value = if (_servicesOn.value) null else "Location is off"
+        if (!receiverRegistered) {
+            ContextCompat.registerReceiver(context, providersReceiver, android.content.IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
+            receiverRegistered = true
         }
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000)
-            .setMinUpdateIntervalMillis(500)
-            .setWaitForAccurateLocation(true)
-            .build()
+        // Seed from a reasonably recent, reasonably tight fix so the chip isn't empty; it shows as
+        // "updated Xs ago" until a live reading replaces it moments later.
+        fused.lastLocation.addOnSuccessListener { loc ->
+            if (loc != null && loc.ageMs() < 120_000 && loc.hasAccuracy() && loc.accuracy <= 100f) handle(loc.toFix(), force = false)
+        }
         runCatching { fused.requestLocationUpdates(request, callback, Looper.getMainLooper()).addOnFailureListener { startPlatformFallback() } }
             .onFailure { startPlatformFallback() }
     }
 
-    private fun stop() {
+    private fun stop(keepFix: Boolean = false) {
         if (!watching) return
         watching = false
         latest.next()
-        _fix.value = null
-        _place.value = null
+        if (!keepFix) {
+            _fix.value = null
+            _place.value = null
+            if (receiverRegistered) { runCatching { context.unregisterReceiver(providersReceiver) }; receiverRegistered = false }
+        }
         fused.removeLocationUpdates(callback)
         platformListener?.let { (context.getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(it) }
         platformListener = null
@@ -150,7 +178,7 @@ class LocationRepository(private val context: Context, private val scope: Corout
         gate.markStarted(next.latitude, next.longitude, now)
         val ticket = latest.next()
         scope.launch {
-            val p = lookup.resolve(next.latitude, next.longitude, online = onlineLookup)
+            val p = lookup.resolve(next.latitude, next.longitude, online = onlineLookup, accuracyM = next.accuracy)
             gate.markResult(p != null)
             if (p != null && latest.isCurrent(ticket) && FixRules.placeMatchesFix(p, _fix.value)) _place.value = p
         }
@@ -182,8 +210,23 @@ class LocationRepository(private val context: Context, private val scope: Corout
         }
     }
 
+    /**
+     * When location is switched off: Google Play's in-app "turn on location" dialog, if available.
+     * Returns null when location is already on or the dialog can't be shown (caller opens Settings).
+     */
+    suspend fun enableServicesPrompt(): android.app.PendingIntent? = suspendCancellableCoroutine { cont ->
+        val settings = com.google.android.gms.location.LocationSettingsRequest.Builder().addLocationRequest(request).setAlwaysShow(true).build()
+        LocationServices.getSettingsClient(context).checkLocationSettings(settings)
+            .addOnSuccessListener { if (cont.isActive) cont.resume(null) }
+            .addOnFailureListener { e ->
+                if (cont.isActive) cont.resume((e as? com.google.android.gms.common.api.ResolvableApiException)?.resolution)
+            }
+    }
+
     /** Re-resolve the place for given coordinates (viewer "find address" / pending stamps). */
-    suspend fun resolve(latitude: Double, longitude: Double): ResolvedPlace? = lookup.resolve(latitude, longitude, online = onlineLookup)
+    suspend fun resolve(latitude: Double, longitude: Double, accuracyM: Double? = null): ResolvedPlace? = lookup.resolve(latitude, longitude, online = onlineLookup, accuracyM = accuracyM)
+
+    suspend fun nearbyVenues(latitude: Double, longitude: Double, accuracyM: Double?) = if (onlineLookup) lookup.nearbyVenues(latitude, longitude, accuracyM) else emptyList()
 }
 
 fun Location.toFix() = LocationFix(
@@ -191,5 +234,9 @@ fun Location.toFix() = LocationFix(
     longitude = longitude,
     accuracy = if (hasAccuracy()) accuracy.toDouble() else null,
     altitude = if (hasAltitude()) altitude else null,
-    timestamp = Instant.ofEpochMilli(time).toString(),
+    timestamp = Instant.ofEpochMilli(System.currentTimeMillis() - ageMs()).toString(),
 )
+
+/** Age from the monotonic clock: GPS time can disagree with the phone's wall clock by seconds or more. */
+fun Location.ageMs(): Long =
+    (android.os.SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos).coerceAtLeast(0L) / 1_000_000L

@@ -16,6 +16,8 @@ playLocation = "21.4.0"
 exif = "1.4.2"
 coil = "3.6.3"
 osmdroid = "6.1.20"
+mapsCompose = "9.0.1"
+playServicesMaps = "20.1.0"
 haze = "2.1.0"
 okhttp = "5.5.1"
 serialization = "1.13.0"
@@ -55,6 +57,8 @@ play-location = { group = "com.google.android.gms", name = "play-services-locati
 exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exif" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-video = { group = "io.coil-kt.coil3", name = "coil-video", version.ref = "coil" }
+maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "mapsCompose" }
+play-services-maps = { group = "com.google.android.gms", name = "play-services-maps", version.ref = "playServicesMaps" }
 osmdroid = { group = "org.osmdroid", name = "osmdroid-android", version.ref = "osmdroid" }
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }

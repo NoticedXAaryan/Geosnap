@@ -83,6 +83,9 @@ import com.geosnap.app.core.model.StartScreen
 import com.geosnap.app.core.model.TimeFormat
 import com.geosnap.app.core.model.Weather
 import java.time.Instant
+import com.geosnap.app.core.design.ButtonVariant
+import com.geosnap.app.core.design.GeoButton
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
@@ -105,6 +108,13 @@ fun SettingsScreen(nav: NavHostController) {
     var checkingUpdate by remember { mutableStateOf(false) }
     val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> app.location.onPermissionResult(r.values.any { it }) }
     LaunchedEffect(p.onlineLookup) { app.location.onlineLookup = p.onlineLookup }
+    var logo by remember { mutableStateOf(app.saver.renderer.logo) }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) updateScope.launch {
+            val bmp = app.logos.save(uri)
+            if (bmp != null) { app.saver.renderer.logo = bmp; logo = bmp; up { it.copy(stampShowLogo = true) } }
+        }
+    }
 
     DetailScreen("Settings", onBack = { nav.popBackStack() }, testTag = "settings-screen") {
         Box(Modifier.padding(top = Space.sm, bottom = Space.lg)) { SupportCard { nav.navigate(Routes.SUPPORT) } }
@@ -147,8 +157,34 @@ fun SettingsScreen(nav: NavHostController) {
                 Label("Clock")
                 Segmented(p.timeFormat, listOf(SegOption(TimeFormat.Auto, "Phone"), SegOption(TimeFormat.H12, "12-hour"), SegOption(TimeFormat.H24, "24-hour")), { v -> up { it.copy(timeFormat = v) } }, testTagPrefix = "time-format")
             }
+            // Your logo, inside the stamp.
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                Box(Modifier.size(52.dp).clip(RoundedCornerShape(Radius.md)).background(Geo.c.surfaceVariant), contentAlignment = Alignment.Center) {
+                    val l = logo
+                    if (l != null) androidx.compose.foundation.Image(l.asImageBitmap(), "Your logo", Modifier.fillMaxSize().padding(6.dp))
+                    else GeoIconView(Icons.photo, 22.dp, Geo.c.textMuted)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Your logo", style = Geo.t.label)
+                    Text(if (logo != null) "Shown inside the stamp on photos and videos" else "Add a company or personal logo to every stamp", style = Geo.t.caption)
+                }
+                GeoButton(if (logo != null) "Change" else "Add", { logoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, compact = true, variant = ButtonVariant.Tonal, testTag = "stamp-logo-pick")
+            }
+            if (logo != null) {
+                ToggleRow("Show logo", p.stampShowLogo, { v -> up { it.copy(stampShowLogo = v) } }, testTag = "stamp-logo")
+                GeoButton("Remove logo", { app.logos.clear(); app.saver.renderer.logo = null; logo = null; up { it.copy(stampShowLogo = false) } }, variant = ButtonVariant.Text, compact = true, modifier = Modifier.padding(start = Space.md), testTag = "stamp-logo-remove")
+            }
+            ToggleRow("Show address", p.stampShowAddress, { v -> up { it.copy(stampShowAddress = v) } }, testTag = "stamp-address")
+            if (p.overlayStyle == OverlayStyle.Map) ToggleRow("Show mini map", p.stampShowMap, { v -> up { it.copy(stampShowMap = v) } }, testTag = "stamp-map")
             ToggleRow("Show coordinates", p.stampShowCoordinates, { v -> up { it.copy(stampShowCoordinates = v) } }, testTag = "stamp-coordinates")
             ToggleRow("Show date and time", p.stampShowTime, { v -> up { it.copy(stampShowTime = v) } }, testTag = "stamp-time")
+            ToggleRow("Show weather", p.stampShowWeather, { v -> up { it.copy(stampShowWeather = v) } }, description = "Needs online lookup", testTag = "stamp-weather")
+            if (p.stampShowWeather) {
+                ToggleRow("   Temperature", p.stampShowTemperature, { v -> up { it.copy(stampShowTemperature = v) } }, testTag = "stamp-weather-temp")
+                ToggleRow("   Sky (sunny, rain…)", p.stampShowCondition, { v -> up { it.copy(stampShowCondition = v) } }, testTag = "stamp-weather-sky")
+                ToggleRow("   Wind speed", p.stampShowWind, { v -> up { it.copy(stampShowWind = v) } }, testTag = "stamp-weather-wind")
+                ToggleRow("   Humidity", p.stampShowHumidity, { v -> up { it.copy(stampShowHumidity = v) } }, testTag = "stamp-weather-humidity")
+            }
             ToggleRow("Stamp videos too", p.stampVideos, { v -> up { it.copy(stampVideos = v) } }, description = "Burns the geotag into each video after you record it", testTag = "stamp-videos", last = true)
         }
 
@@ -175,7 +211,7 @@ fun SettingsScreen(nav: NavHostController) {
         Section(collapsible = true, icon = Icons.map, title = "Maps", summary = "${when (p.mapStyle) { MapStyle.Standard -> "Standard"; MapStyle.Topo -> "Topographic"; MapStyle.Satellite -> "Satellite" }} · ${if (p.units == DistanceUnit.Metric) "metres" else "feet"}", testTag = "settings-maps") {
             Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 Label("Map style")
-                Segmented(if (p.mapStyle == MapStyle.Satellite) MapStyle.Standard else p.mapStyle, listOf(SegOption(MapStyle.Standard, "Standard"), SegOption(MapStyle.Topo, "Topographic")), { v -> up { it.copy(mapStyle = v) } }, testTagPrefix = "map-style")
+                Segmented(if (com.geosnap.app.core.map.MapProvider.supported(p.mapStyle)) p.mapStyle else MapStyle.Standard, com.geosnap.app.core.map.MapProvider.styles().map { SegOption(it, when (it) { MapStyle.Standard -> "Standard"; MapStyle.Topo -> if (com.geosnap.app.core.map.MapProvider.google) "Terrain" else "Topographic"; MapStyle.Satellite -> "Satellite" }) }, { v -> up { it.copy(mapStyle = v) } }, testTagPrefix = "map-style")
                 Label("Units")
                 Segmented(p.units, listOf(SegOption(DistanceUnit.Metric, "Metres"), SegOption(DistanceUnit.Imperial, "Feet")), { v -> up { it.copy(units = v) } }, testTagPrefix = "units")
             }
@@ -221,12 +257,12 @@ fun SettingsScreen(nav: NavHostController) {
             ListRow("Export all records", "CSV with places, coordinates, notes", icon = Icons.export, onClick = { if (captures.isNotEmpty()) Share.csv(context, captures) }, testTag = "settings-export")
             ListRow(
                 label = if (release == null) "Check for updates" else "Download GeoSnap ${release?.versionName}",
-                value = if (release == null) updateStatus else "Open the signed APK download",
+                value = if (release == null) updateStatus else "Downloads and installs in the app",
                 icon = Icons.refresh,
                 onClick = {
                     val latest = release
                     when {
-                        latest != null -> Share.openUrl(context, latest.downloadUrl)
+                        latest != null -> updateScope.launch { app.updates.downloadAndInstall(context, latest) }
                         !app.updates.configured -> Share.openUrl(context, "https://github.com/NoticedXAaryan/Geosnap/releases")
                         !checkingUpdate -> updateScope.launch {
                             checkingUpdate = true

@@ -17,6 +17,8 @@ import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
+import androidx.camera.core.ExperimentalZeroShutterLag
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import kotlinx.coroutines.CancellationException
@@ -55,6 +57,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 
 /** What the current lens can really do (from CameraCharacteristics). The pro panel only shows these. */
 enum class PhotoProcessing(val mode: Int, val title: String) {
@@ -75,6 +78,8 @@ data class CameraCaps(
     /** Diopters; 0 means fixed focus. */
     val minFocusDistance: Float = 0f,
     val awbModes: List<Int> = emptyList(),
+    /** Zoom ratios where a real lens sits (ultra-wide, main, tele), from the phone's physical cameras. */
+    val opticalStops: List<Float> = listOf(1f),
 )
 
 /** Manual settings; null = automatic. */
@@ -93,7 +98,7 @@ enum class CamMode { Photo, Video }
  * (supported on every device class). A shared ViewPort crops the saved file to exactly the frame
  * the user sees (3:4, 9:16 or 1:1).
  */
-@OptIn(ExperimentalCamera2Interop::class)
+@OptIn(ExperimentalCamera2Interop::class, ExperimentalZeroShutterLag::class)
 class CameraEngine(private val context: Context) {
     private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
@@ -108,6 +113,11 @@ class CameraEngine(private val context: Context) {
     val zoom: StateFlow<Float> = _zoom.asStateFlow()
     private val _ready = MutableStateFlow(false)
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
+    /** Recorded length of the current clip (excludes paused time). */
+    private val _recordedMs = MutableStateFlow(0L)
+    val recordedMs: StateFlow<Long> = _recordedMs.asStateFlow()
+    private val _paused = MutableStateFlow(false)
+    val paused: StateFlow<Boolean> = _paused.asStateFlow()
 
     var front = false
         private set
@@ -149,9 +159,12 @@ class CameraEngine(private val context: Context) {
         val rotation = view.display?.rotation ?: android.view.Surface.ROTATION_0
         val group = UseCaseGroup.Builder().addUseCase(preview)
         if (mode == CamMode.Photo) {
+            // Fast shutter: zero-shutter-lag where the lens supports it (CameraX falls back on its own
+            // when flash fires), otherwise minimum latency. "Best" still means highest resolution.
+            val zsl = runCatching { p.getCameraInfo(selector).isZslSupported }.getOrDefault(false)
             val ic = ImageCapture.Builder()
                 .setResolutionSelector(res)
-                .setCaptureMode(if (quality == PhotoQuality.Max) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .setCaptureMode(if (zsl && processing == PhotoProcessing.Standard.name) ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                 .setJpegQuality(if (quality == PhotoQuality.Max) 97 else 85)
                 .setTargetRotation(rotation)
                 .build()
@@ -161,7 +174,11 @@ class CameraEngine(private val context: Context) {
         } else {
             val q = when (videoQuality) { VideoQuality.HD -> Quality.HD; VideoQuality.FHD -> Quality.FHD; VideoQuality.UHD -> Quality.UHD }
             val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build()
+            // Lock 30 fps when the lens can: auto-exposure otherwise drops to ~15 fps indoors, which looks laggy.
+            val steady = runCatching { p.getCameraInfo(selector).supportedFrameRateRanges }.getOrDefault(emptySet())
+                .firstOrNull { it.lower == 30 && it.upper == 30 }
             val vc = VideoCapture.Builder(recorder)
+                .apply { if (steady != null) setTargetFrameRate(steady) }
                 .setVideoStabilizationEnabled(stabilization != Stabilization.Off)
                 .setMirrorMode(if (front) androidx.camera.core.MirrorMode.MIRROR_MODE_ON_FRONT_ONLY else androidx.camera.core.MirrorMode.MIRROR_MODE_OFF)
                 .setTargetRotation(rotation)
@@ -217,8 +234,23 @@ class CameraEngine(private val context: Context) {
             exposureRangeNs = exp?.let { it.lower..minOf(it.upper, 1_000_000_000L) },
             minFocusDistance = if (manual) info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f else 0f,
             awbModes = info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES)?.toList().orEmpty(),
+            opticalStops = ZoomStops.optical(
+                equivalentFocal(cam.cameraInfo),
+                runCatching { cam.cameraInfo.physicalCameraInfos }.getOrDefault(emptySet()).mapNotNull { equivalentFocal(it) },
+                zs?.minZoomRatio ?: 1f,
+                zs?.maxZoomRatio ?: 1f,
+            ),
         )
     }
+
+    /** 35 mm-equivalent focal length of a lens, so lenses with different sensors compare fairly. */
+    private fun equivalentFocal(info: CameraInfo): Float? = runCatching {
+        val c = Camera2CameraInfo.from(info)
+        val focal = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        val size = c.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
+        val diag = if (size != null) kotlin.math.hypot(size.width, size.height) else 0f
+        if (focal == null || diag <= 0f) null else focal * 43.27f / diag
+    }.getOrNull()
 
     /** One flash control: off / auto / on for photos; torch keeps the light on (also for video). */
     fun setFlash(mode: FlashMode, camMode: CamMode) {
@@ -240,12 +272,21 @@ class CameraEngine(private val context: Context) {
     /** Linear 0..1 across the lens's zoom range. */
     fun setLinearZoom(v: Float) { camera?.cameraControl?.setLinearZoom(v.coerceIn(0f, 1f)) }
 
-    fun focusAt(point: MeteringPoint) {
+    /** Tap: focus and meter there, returning to continuous autofocus after a few seconds. Lock: hold until the next tap. */
+    fun focusAt(point: MeteringPoint, lock: Boolean = false) {
         val cam = camera ?: return
         if (pro.focusDiopters != null) return
-        cam.cameraControl.startFocusAndMetering(
-            FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE).setAutoCancelDuration(4, TimeUnit.SECONDS).build(),
-        )
+        val b = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB)
+        if (lock) b.disableAutoCancel() else b.setAutoCancelDuration(5, TimeUnit.SECONDS)
+        cam.cameraControl.startFocusAndMetering(b.build())
+    }
+
+    /** Exposure compensation index, clamped to what the lens supports. */
+    fun setExposureIndex(index: Int): Int {
+        val r = _caps.value.evRange
+        val v = index.coerceIn(r.first, r.last)
+        if (v != pro.ev) { camera?.cameraControl?.setExposureCompensationIndex(v); pro = pro.copy(ev = v) }
+        return v
     }
 
     fun setPro(next: ProSettings) {
@@ -269,7 +310,7 @@ class CameraEngine(private val context: Context) {
     }
 
     /** Take the photo straight into [file]. GPS goes into the EXIF via the capture metadata. */
-    suspend fun takePhoto(file: File, fix: LocationFix?, mirror: Boolean, shutterSound: Boolean): Boolean {
+    suspend fun takePhoto(file: File, fix: LocationFix?, mirror: Boolean, shutterSound: Boolean, onCaptured: () -> Unit = {}): Boolean {
         val ic = imageCapture ?: return false
         val meta = ImageCapture.Metadata().apply {
             location = fix?.toLocation()
@@ -281,6 +322,8 @@ class CameraEngine(private val context: Context) {
                 ImageCapture.OutputFileOptions.Builder(file).setMetadata(meta).build(),
                 ContextCompat.getMainExecutor(context),
                 object : ImageCapture.OnImageSavedCallback {
+                    // The sensor has the frame: the user can shoot again while the JPEG is written.
+                    override fun onCaptureStarted() = onCaptured()
                     override fun onImageSaved(output: ImageCapture.OutputFileResults) { if (cont.isActive) cont.resume(true) }
                     override fun onError(exception: ImageCaptureException) { if (cont.isActive) cont.resume(false) }
                 },
@@ -295,15 +338,39 @@ class CameraEngine(private val context: Context) {
         var pending = vc.output.prepareRecording(context, opts)
         if (audio && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) pending = pending.withAudioEnabled()
         runCatching { sound.play(MediaActionSound.START_VIDEO_RECORDING) }
+        _recordedMs.value = 0L
+        _paused.value = false
         recording = pending.start(ContextCompat.getMainExecutor(context)) { e ->
+            _recordedMs.value = TimeUnit.NANOSECONDS.toMillis(e.recordingStats.recordedDurationNanos)
+            when (e) {
+                is VideoRecordEvent.Pause -> _paused.value = true
+                is VideoRecordEvent.Resume -> _paused.value = false
+                else -> Unit
+            }
             if (e is VideoRecordEvent.Finalize) {
                 recording = null
+                _paused.value = false
                 val ok = !e.hasError() || e.error == VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE || e.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
                 onFinalized(ok && file.length() > 0, TimeUnit.NANOSECONDS.toMillis(e.recordingStats.recordedDurationNanos))
             }
         }
         return true
     }
+
+    /** Phone orientation in degrees (0/90/180/270). Saved media follows it; a clip keeps the angle it started with. */
+    fun setDeviceRotation(degrees: Int) {
+        val r = when (degrees) {
+            90 -> android.view.Surface.ROTATION_270
+            180 -> android.view.Surface.ROTATION_180
+            270 -> android.view.Surface.ROTATION_90
+            else -> android.view.Surface.ROTATION_0
+        }
+        imageCapture?.targetRotation = r
+        if (recording == null) videoCapture?.targetRotation = r
+    }
+
+    fun pauseRecording() { recording?.pause() }
+    fun resumeRecording() { recording?.resume() }
 
     fun stopRecording() {
         recording?.stop()
@@ -326,4 +393,35 @@ fun LocationFix.toLocation() = Location("gps").also {
     accuracy?.let { a -> it.accuracy = a.toFloat() }
     altitude?.let { a -> it.altitude = a }
     it.time = runCatching { java.time.Instant.parse(timestamp).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
+}
+
+/** Zoom presets that land on real lenses, so the phone switches cameras instead of cropping. */
+object ZoomStops {
+    /**
+     * [main] is the default lens's 35 mm-equivalent focal length; [lenses] are the physical cameras.
+     * Returns the zoom ratio of each distinct lens inside the zoom range, always including 1x.
+     */
+    fun optical(main: Float?, lenses: List<Float>, minZoom: Float, maxZoom: Float): List<Float> {
+        val out = mutableListOf(1f)
+        if (main != null && main > 0f) {
+            for (f in lenses) {
+                val r = (f / main * 10).roundToInt() / 10f
+                if (r < minZoom - 0.05f || r > maxZoom + 0.05f) continue
+                if (out.none { kotlin.math.abs(it - r) < 0.25f }) out += r.coerceIn(minZoom, maxZoom)
+            }
+        }
+        // Ultra-wide reachable through the logical camera even when the phone hides its physical lenses.
+        if (minZoom < 0.95f && out.none { it < 0.95f }) out += minZoom
+        return out.sorted()
+    }
+
+    /** Buttons for the zoom row: real lenses, then 2x (high-res sensor crop) and one long step if reachable. */
+    fun presets(optical: List<Float>, minZoom: Float, maxZoom: Float, front: Boolean): List<Float> {
+        val base = optical.filter { it >= minZoom - 0.01f && it <= maxZoom + 0.01f && (!front || it >= 1f) }.toMutableList()
+        if (base.none { it in 1.5f..2.5f } && maxZoom >= 2f) base += 2f
+        val longest = base.maxOrNull() ?: 1f
+        val far = listOf(10f, 5f, 3f).firstOrNull { it <= maxZoom && it >= longest * 1.8f }
+        if (far != null) base += far
+        return base.distinct().sorted().take(5)
+    }
 }

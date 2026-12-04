@@ -60,8 +60,10 @@ fun OsmMap(
     interactive: Boolean = true,
     fitKey: Any? = pins.size,
     singleZoom: Double = 16.5,
+    state: GeoMapState? = null,
     onSelect: (List<String>) -> Unit = {},
     onTapEmpty: () -> Unit = {},
+    onLoadingChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -76,7 +78,30 @@ fun OsmMap(
             minZoomLevel = 2.0
             maxZoomLevel = 19.0
             isVerticalMapRepetitionEnabled = false
+            // Calm placeholder while tiles download, instead of osmdroid's grey checkerboard.
+            overlayManager.tilesOverlay.loadingBackgroundColor = 0xFFE9E6DF.toInt()
+            overlayManager.tilesOverlay.loadingLineColor = 0xFFE9E6DF.toInt()
             overlays.add(overlay)
+        }
+    }
+    val loadingCallback = androidx.compose.runtime.rememberUpdatedState(onLoadingChange)
+    DisposableEffect(map) {
+        val states = map.overlayManager.tilesOverlay.tileStates
+        var last: Boolean? = null
+        val check = Runnable {
+            // After each draw pass: still loading while any visible tile has no image yet.
+            val loading = states.total == 0 || states.notFound > 0
+            if (loading != last) { last = loading; loadingCallback.value(loading) }
+        }
+        states.runAfters.add(check)
+        onDispose { states.runAfters.remove(check) }
+    }
+    LaunchedEffect(state) {
+        state?.commands?.collect { cmd ->
+            when (cmd) {
+                MapCommand.ZoomIn -> map.controller.zoomIn()
+                MapCommand.ZoomOut -> map.controller.zoomOut()
+            }
         }
     }
     DisposableEffect(lifecycle) {

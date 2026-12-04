@@ -31,6 +31,11 @@ android {
         versionCode = providers.gradleProperty("geosnapVersionCode").map(String::toInt).getOrElse(10)
         versionName = providers.gradleProperty("geosnapVersionName").getOrElse("1.0.0")
         buildConfigField("String", "UPDATE_FEED_URL", JsonOutput.toJson(System.getenv("UPDATE_FEED_URL").orEmpty().ifBlank { local.getProperty("updates.feedUrl", "https://github.com/NoticedXAaryan/Geosnap/releases/latest/download/geosnap-update.json") }))
+        // Google Maps SDK key (optional). Without it the app uses its OpenStreetMap view.
+        // Restrict the key to this package + signing SHA-1 in Google Cloud Console.
+        val mapsKey = System.getenv("GOOGLE_MAPS_ANDROID_API_KEY")?.trim().orEmpty().ifBlank { local.getProperty("maps.apiKey", "").trim() }
+        manifestPlaceholders["mapsApiKey"] = mapsKey
+        buildConfigField("String", "MAPS_API_KEY", JsonOutput.toJson(mapsKey))
         buildConfigField("String", "SUPPORT_UPI", JsonOutput.toJson(if (previewBuild) "" else System.getenv("GEOSNAP_SUPPORT_UPI") ?: local.getProperty("support.upi", "")))
     }
 
@@ -102,6 +107,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.video)
     implementation(libs.osmdroid)
+    implementation(libs.maps.compose)
+    implementation(libs.play.services.maps)
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)
