@@ -83,7 +83,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.geosnap.app.core.logic.describePlace
 import com.geosnap.app.core.logic.formatCaptureTime
 import com.geosnap.app.core.map.MapPin
-import com.geosnap.app.core.map.OsmMap
+import com.geosnap.app.core.map.GeoMap
+import com.geosnap.app.core.map.MapControlButton
+import com.geosnap.app.core.map.MapControlPill
 import com.geosnap.app.core.model.Capture
 import com.geosnap.app.core.model.MediaKind
 
@@ -159,7 +161,7 @@ fun PlacesScreen(nav: NavHostController) {
                     }
                     Box(Modifier.fillMaxWidth().height(mapH).clip(RoundedCornerShape(Radius.xl)).background(c.surfaceVariant).testTag("places-map")) {
                         if (pins.isNotEmpty()) {
-                            OsmMap(
+                            GeoMap(
                                 pins = pins,
                                 modifier = Modifier.fillMaxSize(),
                                 style = prefs.mapStyle,
@@ -170,12 +172,10 @@ fun PlacesScreen(nav: NavHostController) {
                                 onTapEmpty = { selectedIds = null },
                             )
                         } else Text("No pins match.", style = t.caption, modifier = Modifier.align(Alignment.Center))
-                        Row(Modifier.align(Alignment.TopStart).padding(Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            if (pins.isNotEmpty()) GeoIconButton(Icons.pin, "Fit map to captures", { fitRevision++ }, variant = IconButtonVariant.Glass, testTag = "map-fit")
-                            GeoIconButton(Icons.map, if (mapExpanded) "Collapse map" else "Expand map", { mapExpanded = !mapExpanded }, variant = IconButtonVariant.Glass, testTag = "map-resize")
+                        MapControlPill(Modifier.align(Alignment.TopStart).padding(Space.sm)) {
+                            if (pins.isNotEmpty()) MapControlButton(Icons.pin, "Fit map to captures", "map-fit") { fitRevision++ }
+                            MapControlButton(Icons.map, if (mapExpanded) "Collapse map" else "Expand map", "map-resize", active = mapExpanded) { mapExpanded = !mapExpanded }
                         }
-                        // Required credit, kept tiny.
-                        Text("© OpenStreetMap", style = t.caption.copy(fontSize = 9.sp, color = Color(0x99000000)), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x99FFFFFF)).padding(horizontal = 4.dp))
                         androidx.compose.animation.AnimatedVisibility(visible = selected.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(Space.sm), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                             if (selected.size > 1) ClusterStrip(selected) { nav.navigate(Routes.viewer(it)) }
                             else if (selected.size == 1) PinPreview(selected[0]) { nav.navigate(Routes.viewer(selected[0].id)) }

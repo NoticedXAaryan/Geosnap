@@ -1,5 +1,6 @@
 package com.geosnap.app.feature.home
 
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -70,76 +71,65 @@ enum class HomeTab(val label: String, val icon: GeoIcon, val tag: String) {
     Places("Places", Icons.map, "tab-map"),
 }
 
-private val BAR_H = 58.dp
-private val LENS = 76.dp
-private val SIDE_W = 118.dp
-private val HUG = 7.dp
+private val BAR_H = 64.dp
+private val LENS = 72.dp
+private val SLOT_W = 112.dp
+private val GAP = 84.dp
 
 /**
- * Floating navigation: Photos · [camera] · Places. Two glass capsules hug a bigger camera lens
- * (no ring around it). Their inner ends curve towards the lens; pressing the lens squeezes them in
- * and the glass flows together (haze glass container), then the camera opens from the lens.
- * Both sides are equal width, so the lens is always dead centre.
+ * Floating navigation: one glass bar, Photos · [camera] · Places. The camera lens sits raised in the
+ * middle. A lit pill marks the active tab and slides continuously with [position] (0 = Photos,
+ * 1 = Places), so it follows the finger while swiping between the two screens.
  */
 @Composable
-fun GeoTabBar(active: HomeTab, onTab: (HomeTab) -> Unit, onCamera: (centre: Offset) -> Unit, modifier: Modifier = Modifier) {
+fun GeoTabBar(position: Float, onTab: (HomeTab) -> Unit, onCamera: (centre: Offset) -> Unit, modifier: Modifier = Modifier) {
+    val c = Geo.c
     val feedback = LocalHapticFeedback.current
-    var pressed by remember { mutableStateOf(false) }
-    val squeeze by animateDpAsState(if (pressed) 0.dp else HUG, if (pressed) Motion.press() else Motion.release(), label = "squeeze")
     var lensCentre by remember { mutableStateOf(Offset.Zero) }
-    val haze = LocalHaze.current
-
-    Row(
-        modifier.testTag("tab-bar").then(if (haze != null) Modifier.hazeGlassContainer(14.dp) else Modifier),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Capsule(active, HomeTab.Photos, onTab, leftSide = true)
-        Spacer(Modifier.width(squeeze))
+    val barShape = RoundedCornerShape(50)
+    val active = if (position < 0.5f) HomeTab.Photos else HomeTab.Places
+    Box(modifier.testTag("tab-bar"), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.width(SLOT_W * 2 + GAP + 12.dp).height(BAR_H)
+                .shadow(14.dp, barShape, ambientColor = Color(0x66000000), spotColor = Color(0x66000000))
+                .glass(barShape, GlassWeight.Regular),
+        ) {
+            // Sliding indicator.
+            val x = 6.dp + (SLOT_W + GAP) * position.coerceIn(0f, 1f)
+            Box(
+                Modifier.offset(x = x, y = 6.dp).size(SLOT_W, BAR_H - 12.dp).clip(barShape)
+                    .background(if (c.dark) Color(0x1FFFFFFF) else Color(0x12000000))
+                    .border(0.5.dp, if (c.dark) Color(0x24FFFFFF) else Color(0x14000000), barShape),
+            )
+            Row(Modifier.fillMaxHeight().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Slot(HomeTab.Photos, 1f - kotlin.math.abs(position - 0f).coerceIn(0f, 1f), active == HomeTab.Photos) { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(HomeTab.Photos) }
+                Spacer(Modifier.width(GAP))
+                Slot(HomeTab.Places, 1f - kotlin.math.abs(position - 1f).coerceIn(0f, 1f), active == HomeTab.Places) { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(HomeTab.Places) }
+            }
+        }
         Lens(
-            onPressedChange = { pressed = it; if (it) feedback.performHapticFeedback(HapticFeedbackType.LongPress) },
+            onPressedChange = { if (it) feedback.performHapticFeedback(HapticFeedbackType.LongPress) },
             onClick = { onCamera(lensCentre) },
             onCentre = { lensCentre = it },
         )
-        Spacer(Modifier.width(squeeze))
-        Capsule(active, HomeTab.Places, onTab, leftSide = false)
     }
 }
 
+/** A tab: icon + label, blending from muted to full colour as the indicator arrives ([lit] 0..1). */
 @Composable
-private fun Capsule(active: HomeTab, tab: HomeTab, onTab: (HomeTab) -> Unit, leftSide: Boolean) {
+private fun Slot(tab: HomeTab, lit: Float, selectedNow: Boolean, onClick: () -> Unit) {
     val c = Geo.c
-    val focused = active == tab
-    val feedback = LocalHapticFeedback.current
-    // Outer end is a full capsule; the end facing the lens is softer, so the bar reads as wrapping the lens.
-    val shape = if (leftSide) RoundedCornerShape(topStart = 29.dp, bottomStart = 29.dp, topEnd = 20.dp, bottomEnd = 20.dp)
-    else RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 29.dp, bottomEnd = 29.dp)
-    val fill by animateFloatAsState(if (focused) 1f else 0f, Motion.snappy(), label = "pill")
-    Box(
-        Modifier.width(SIDE_W).height(BAR_H).glass(shape, GlassWeight.Regular)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) {
-                if (!focused) {
-                    feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    onTab(tab)
-                }
-            }
+    val tint = androidx.compose.ui.graphics.lerp(c.textMuted, c.text, lit)
+    Row(
+        Modifier.width(SLOT_W).fillMaxHeight()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { if (!selectedNow) onClick() }
             .testTag(tab.tag)
-            .semantics { selected = focused; contentDescription = tab.label },
-        contentAlignment = Alignment.Center,
+            .semantics { selected = selectedNow; contentDescription = tab.label },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
     ) {
-        // Inner lit pill for the active tab.
-        Box(
-            Modifier.padding(5.dp).fillMaxHeight().width(SIDE_W - 10.dp)
-                .graphicsLayer { alpha = fill; scaleX = 0.86f + 0.14f * fill; scaleY = 0.86f + 0.14f * fill }
-                .clip(shape)
-                .background(if (c.dark) Color(0x17FFFFFF) else Color(0x0F000000))
-                .border(0.5.dp, if (c.dark) Color(0x1FFFFFFF) else Color(0x14000000), shape),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            GeoIconView(tab.icon, 21.dp, if (focused) c.text else c.textMuted, filled = focused)
-            AnimatedVisibility(focused, enter = fadeIn(tween(160)) + expandHorizontally(), exit = fadeOut(tween(100)) + shrinkHorizontally()) {
-                Text(tab.label, style = Geo.t.label.copy(fontSize = 13.sp, color = c.text))
-            }
-        }
+        GeoIconView(tab.icon, 21.dp, tint, filled = lit > 0.5f)
+        Text(tab.label, style = Geo.t.label.copy(fontSize = 13.sp, color = tint))
     }
 }
 
@@ -159,7 +149,7 @@ private fun Lens(onPressedChange: (Boolean) -> Unit, onClick: () -> Unit, onCent
     }
     Box(
         Modifier.size(LENS)
-            .offset(y = (-6).dp)
+            .offset(y = (-10).dp)
             .onGloballyPositioned { coords -> onCentre(coords.localToRoot(Offset(coords.size.width / 2f, coords.size.height / 2f))) }
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value; shadowElevation = 18f; shape = CircleShape; clip = true }
             .drawBehind {

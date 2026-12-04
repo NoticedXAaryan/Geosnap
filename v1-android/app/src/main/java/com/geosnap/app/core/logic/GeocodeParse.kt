@@ -40,8 +40,16 @@ object GeocodeParse {
         val city = pick("city", "town", "village", "hamlet", "county")
         val area = pick("neighbourhood", "suburb", "quarter", "city_district")
         val street = pick("road", "pedestrian")
-        val label = joinLabel(street ?: area, city ?: str(a, "state")).ifEmpty { firstTwo(display) }
-        return ResolvedPlace(label, display, city, str(a, "state"), str(a, "country"), PlaceSource.Nominatim, now.toString(), latitude, longitude)
+        // When OSM resolved to a named feature (hotel, shop, building), name it rather than the road outside.
+        val category = str(o, "category")
+        val venue = str(o, "name")?.takeIf { it.isNotBlank() && category !in setOf("highway", "place", "boundary", "landuse") && it != street }
+        val label = (if (venue != null) joinLabel(venue, city ?: area) else joinLabel(street ?: area, city ?: str(a, "state"))).ifEmpty { firstTwo(display) }
+        // Stamp-friendly address: venue, street, area, city PIN. The full postal string (district, state,
+        // country) wraps and truncates on photos.
+        val streetLine = listOfNotNull(str(a, "house_number"), street).joinToString(" ").ifEmpty { null }
+        val cityLine = listOfNotNull(city, str(a, "postcode")).joinToString(" ").ifEmpty { null }
+        val short = listOfNotNull(venue, streetLine, area, cityLine).distinct().joinToString(", ").ifEmpty { display }
+        return ResolvedPlace(label, short, city, str(a, "state"), str(a, "country"), PlaceSource.Nominatim, now.toString(), latitude, longitude)
     }
 
     /** Fields of android.location.Address that v0's device parser used. */

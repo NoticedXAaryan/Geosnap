@@ -25,8 +25,16 @@ data class StampContent(
     val weather: Weather? = null,
     /** Size multiplier chosen in Settings; null means 1. */
     val scale: Float? = null,
+    val weatherFields: WeatherFields = WeatherFields(),
+    /** Draw the user's logo inside the stamp. */
+    val logo: Boolean = false,
 ) {
     val isEmpty get() = title.isEmpty() && lines.isEmpty()
+}
+
+/** Which weather readings the stamp shows. */
+data class WeatherFields(val temperature: Boolean = true, val condition: Boolean = true, val wind: Boolean = true, val humidity: Boolean = true) {
+    val any get() = temperature || condition || wind || humidity
 }
 
 data class StampInput(
@@ -48,10 +56,31 @@ data class StampOptions(
     val timeFormat: TimeFormat = TimeFormat.Auto,
     val stampSize: StampSize = StampSize.Medium,
     val locale: Locale = Locale.getDefault(),
+    val showAddress: Boolean = true,
+    val showMap: Boolean = true,
+    val showWeather: Boolean = true,
+    val weatherFields: WeatherFields = WeatherFields(),
+    val showLogo: Boolean = false,
 ) {
     companion object {
-        fun from(p: Preferences) = StampOptions(p.overlayStyle, p.units, p.stampShowCoordinates, p.stampShowTime, p.coordFormat, p.timeFormat, p.stampSize)
+        fun from(p: Preferences) = StampOptions(
+            p.overlayStyle, p.units, p.stampShowCoordinates, p.stampShowTime, p.coordFormat, p.timeFormat, p.stampSize,
+            showAddress = p.stampShowAddress, showMap = p.stampShowMap, showWeather = p.stampShowWeather,
+            weatherFields = WeatherFields(p.stampShowTemperature, p.stampShowCondition, p.stampShowWind, p.stampShowHumidity),
+            showLogo = p.stampShowLogo,
+        )
     }
+}
+
+/** One-line weather summary for the text stamp styles, e.g. "Clear · 27°C · Wind 12 km/h · 60%". */
+fun weatherLine(w: com.geosnap.app.core.model.Weather?, f: WeatherFields): String? {
+    if (w == null || !f.any) return null
+    return listOfNotNull(
+        if (f.condition) WeatherLogic.describe(w.code).label else null,
+        if (f.temperature) "${w.tempC}°C" else null,
+        if (f.wind) "Wind ${w.windKmh} km/h" else null,
+        if (f.humidity) "Humidity ${w.humidity}%" else null,
+    ).joinToString(" · ").ifEmpty { null }
 }
 
 private fun sizeScale(s: StampSize) = when (s) { StampSize.Small -> 0.85f; StampSize.Medium -> 1f; StampSize.Large -> 1.2f }
@@ -69,9 +98,9 @@ private fun StampInput.time(o: StampOptions) = formatCaptureTime(capturedAt, tzO
 /** Build the structured stamp. Respects "hidden" and "coordinates only" so private data never ends up in the image. */
 fun buildStamp(c: StampInput, o: StampOptions): StampContent {
     val place = describePlace(PlaceInput(c.fix, c.fixStatus, c.place, c.override))
-    if (o.style == OverlayStyle.Map) return withScale(buildMapStamp(c, place, o), o)
+    if (o.style == OverlayStyle.Map) return finish(buildMapStamp(c, place, o), o)
     val lines = mutableListOf<String>()
-    var title = if (place.kind == PlaceKind.Hidden) "" else place.primary
+    var title = if (place.kind == PlaceKind.Hidden || !o.showAddress) "" else place.primary
     val fix = c.fix
     if (o.showCoordinates && place.locationVisible && fix != null && place.kind != PlaceKind.Coordinates) {
         val acc = Geo.formatAccuracy(fix.accuracy, o.units)
@@ -79,13 +108,17 @@ fun buildStamp(c: StampInput, o: StampOptions): StampContent {
         lines += if (acc != null) "$ll  $acc" else ll
     }
     if (o.showTime) lines += c.time(o)
+    if (o.showWeather) weatherLine(c.weather, o.weatherFields)?.let { lines += it }
     if (o.style == OverlayStyle.Bold) title = title.uppercase(o.locale)
     if (o.style == OverlayStyle.Compact) {
-        return withScale(StampContent((listOf(title) + lines).filter { it.isNotEmpty() }.joinToString(" · "), emptyList()), o)
+        return finish(StampContent((listOf(title) + lines).filter { it.isNotEmpty() }.joinToString(" · "), emptyList()), o)
     }
-    if (title.isEmpty() && lines.isNotEmpty()) return withScale(StampContent(lines[0], lines.drop(1)), o)
-    return withScale(StampContent(title, lines), o)
+    if (title.isEmpty() && lines.isNotEmpty()) return finish(StampContent(lines[0], lines.drop(1)), o)
+    return finish(StampContent(title, lines), o)
 }
+
+private fun finish(content: StampContent, o: StampOptions): StampContent =
+    withScale(content.copy(weatherFields = o.weatherFields, logo = o.showLogo), o)
 
 private fun withScale(content: StampContent, o: StampOptions): StampContent {
     val k = sizeScale(o.stampSize)
@@ -104,9 +137,10 @@ fun overlayAlign(position: OverlayPosition) = when (position) {
 private fun buildMapStamp(c: StampInput, place: PlaceDisplay, o: StampOptions): StampContent {
     val lines = mutableListOf<String>()
     val visible = place.kind != PlaceKind.Hidden && place.locationVisible
-    var title = when (place.kind) {
-        PlaceKind.Edited -> place.primary
-        PlaceKind.Hidden -> ""
+    var title = when {
+        !o.showAddress -> ""
+        place.kind == PlaceKind.Edited -> place.primary
+        place.kind == PlaceKind.Hidden -> ""
         else -> c.place?.address?.takeIf { it.isNotEmpty() } ?: place.primary
     }
     // Without an address the title already is the coordinates; don't repeat them.
@@ -121,7 +155,7 @@ private fun buildMapStamp(c: StampInput, place: PlaceDisplay, o: StampOptions): 
     return StampContent(
         title = title,
         lines = lines,
-        map = if (visible && fix != null) StampPoint(fix.latitude, fix.longitude) else null,
-        weather = c.weather,
+        map = if (visible && fix != null && o.showMap) StampPoint(fix.latitude, fix.longitude) else null,
+        weather = if (o.showWeather && o.weatherFields.any) c.weather else null,
     )
 }

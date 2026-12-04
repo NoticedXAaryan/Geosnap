@@ -60,6 +60,7 @@ jobs:
           GEOSNAP_KEY_ALIAS: ${{ secrets.GEOSNAP_KEY_ALIAS }}
           GEOSNAP_KEY_PASSWORD: ${{ secrets.GEOSNAP_KEY_PASSWORD }}
           GEOSNAP_SUPPORT_UPI: ${{ secrets.GEOSNAP_SUPPORT_UPI }}
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
         shell: bash
         run: |
           set -euo pipefail

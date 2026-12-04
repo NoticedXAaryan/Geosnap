@@ -3,66 +3,140 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="GeoSnap is an Android field camera for geotagged photos, video, trips, and original-file exports.">
-  <meta name="theme-color" content="#141416">
-  <title>GeoSnap — The Android camera that remembers where</title>
+  <title>GeoSnap — The ad-free Android camera that keeps the place</title>
+  <meta name="description" content="GeoSnap is a free, open-source, ad-free Android camera. Save photos and video with GPS and time, browse them on a map, and share originals, CSVs or ZIP work packages.">
+  <meta name="theme-color" content="#102122">
+  <link rel="canonical" href="https://geospace.aaaryan.space/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GeoSnap">
+  <meta property="og:title" content="GeoSnap — Keep the view. Keep the place.">
+  <meta property="og:description" content="A free, ad-free Android camera that saves the photo, the place and the time.">
+  <meta property="og:url" content="https://geospace.aaaryan.space/">
+  <meta property="og:image" content="https://geospace.aaaryan.space/assets/journey-departure.webp">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/geosnap-mark.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Instrument+Sans:wght@400;600;700&family=Instrument+Serif:ital@0;1&display=swap">
   <link rel="stylesheet" href="style.css">
+  <link rel="preload" as="image" href="assets/journey-departure.webp" fetchpriority="high">
+  <script src="release.js" defer></script>
+  <script src="motion.js" defer></script>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"GeoSnap","operatingSystem":"Android 8.0+","applicationCategory":"PhotographyApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://geospace.aaaryan.space/"}
+  </script>
 </head>
 <body>
-  <header class="site-header wrap">
-    <a class="brand" href="./" aria-label="GeoSnap home"><img src="assets/geosnap-mark.png" alt="" width="36" height="36">GeoSnap</a>
-    <nav aria-label="Main navigation"><a href="#workflow">How it works</a><a href="#install">Get the app</a></nav>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <a class="brand" href="./"><img src="assets/geosnap-mark.png" width="42" height="42" alt="">GeoSnap</a>
+    <nav aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="about.html">About</a>
+      <a href="help.html">Help</a>
+      <a class="nav-github" href="https://github.com/NoticedXAaryan/Geosnap">GitHub ↗</a>
+    </nav>
+    <a class="top-download" href="#download-section">Get the app</a>
   </header>
-  <main>
-    <section class="hero wrap" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="platform">Android geotag camera</p>
-        <h1 id="hero-title">Take the photo.<br><em>Keep the place.</em></h1>
-        <p>Capture photos and video with time and GPS. File them by trip, find them on a map, and share the originals with a record of where they were taken.</p>
-        <a class="cta" href="#install">Get GeoSnap <span aria-hidden="true">↓</span></a>
-      </div>
-      <figure class="hero-image">
-        <img class="hero-art" src="assets/capture.webp" alt="" width="680" height="680" fetchpriority="high">
-        <img class="hero-screen" src="assets/app-photo.webp" alt="GeoSnap’s Android photo viewer showing a saved capture with its controls" width="600" height="1333">
-      </figure>
-    </section>
-    <section id="workflow" class="workflow">
-      <div class="wrap">
-        <h2>From shutter to handoff.</h2>
-        <div class="screen-board">
-          <figure>
-            <img src="assets/app-photo.webp" alt="GeoSnap photo viewer with Share, Place, Details and Delete actions" width="600" height="1333" loading="lazy">
-            <figcaption><h3>Take a photo</h3><p>GeoSnap records the time and available GPS fix, then saves the original.</p></figcaption>
-          </figure>
-          <figure>
-            <img src="assets/app-gallery.webp" alt="GeoSnap Photos gallery grouped by date" width="600" height="1333" loading="lazy">
-            <figcaption><h3>Find it in Photos</h3><p>Look it up by date or file it under a trip. Long-press to select and export captures.</p></figcaption>
-          </figure>
-          <figure>
-            <img src="assets/app-places.webp" alt="GeoSnap Places map with photo pins and place albums" width="600" height="1333" loading="lazy">
-            <figcaption><h3>See it on a map</h3><p>Open Places to browse your pins, zoom in, or open a location in Google Maps.</p></figcaption>
-          </figure>
+
+  <main id="main">
+    <section class="scene departure" data-scene aria-labelledby="hero">
+      <img class="scene-image" src="assets/journey-departure.webp" alt="" width="1672" height="941" fetchpriority="high" decoding="async">
+      <div class="scene-content">
+        <p class="eyebrow">Free · Ad-free · Open source · Android</p>
+        <h1 id="hero">Keep the view.<br><em>Keep the place.</em></h1>
+        <p>A good view deserves your attention. GeoSnap saves the photo, the place and the time — and then gets out of your way.</p>
+        <div class="cta-row">
+          <a class="button" data-download href="https://github.com/NoticedXAaryan/Geosnap/releases/download/android-preview-v1.0.0/geosnap-preview.apk"><span data-download-label>Download for Android</span> <span aria-hidden="true">↓</span></a>
+          <a class="ghost" href="#features">See what it does</a>
         </div>
-        <p class="demo-label">Actual Android screens shown with sample captures.</p>
+        <p class="release-meta" data-release-meta aria-live="polite">Android 8.0+ · Free</p>
+      </div>
+      <a class="scroll-link" href="#interruption">Follow the journey <span aria-hidden="true">↓</span></a>
+    </section>
+
+    <section class="interruption" id="interruption" data-scene aria-labelledby="noise-title">
+      <div class="sticky-frame">
+        <img class="ad-tunnel" src="assets/journey-ads.webp" alt="" width="1672" height="941" loading="lazy" decoding="async">
+        <div class="orbit" aria-hidden="true">
+          <img class="ad" src="assets/journey-ad-1.webp" alt="" width="420" height="420" loading="lazy">
+          <img class="ad" src="assets/journey-ad-2.webp" alt="" width="420" height="420" loading="lazy">
+          <img class="ad" src="assets/journey-ad-3.webp" alt="" width="420" height="420" loading="lazy">
+          <img class="ad" src="assets/journey-ad-4.webp" alt="" width="420" height="420" loading="lazy">
+          <img class="ad" src="assets/journey-ad-5.webp" alt="" width="420" height="420" loading="lazy">
+          <img class="ad" src="assets/journey-ad-6.webp" alt="" width="420" height="420" loading="lazy">
+        </div>
+        <div class="noise-copy">
+          <h2 id="noise-title">Then the ads<br>take over.</h2>
+          <p>Most geotag cameras bury the shutter under banners, upsells and sign-ups. You opened the camera for a reason.</p>
+        </div>
       </div>
     </section>
-    <section id="install" class="install wrap">
-      <div>
-        <p class="platform">Android 8 and newer</p>
-        <h2>Take GeoSnap out in the field.</h2>
-        <p>Capture offline and choose when to use online address lookup. GeoSnap is free to use and support is optional.</p>
-        <a id="download" class="cta" href="https://github.com/NoticedXAaryan/Geosnap/releases/download/android-preview-v1.0.0/geosnap-preview.apk">Download Android preview <span aria-hidden="true">↓</span></a>
-        <p id="release-status" class="small">GeoSnap Preview installs separately from GeoSnap.</p>
+
+    <section class="clear-section" id="how-it-works" aria-labelledby="clear-title">
+      <div class="section-inner clear-layout">
+        <div class="clear-copy" data-reveal>
+          <p class="eyebrow">The GeoSnap camera</p>
+          <h2 id="clear-title">Back to<br>the moment.</h2>
+          <p>Open GeoSnap and take the shot. Your original stays on your phone, untouched, and the location is there when you need it.</p>
+          <dl class="features-list">
+            <div><dt>Capture</dt><dd>Photos and video with the time and the GPS fix available at the shutter.</dd></div>
+            <div><dt>Find</dt><dd>Browse by trip, by date, or through your pins in Places.</dd></div>
+            <div><dt>Share</dt><dd>Send a stamped photo, a CSV, or a ZIP with the original files.</dd></div>
+          </dl>
+        </div>
+        <figure class="app-spread" data-reveal>
+          <img class="app-places" src="assets/app-places.webp" width="600" height="1333" alt="Places in the Android app, with an overview map and photo pins" loading="lazy" decoding="async">
+          <img class="app-photo" src="assets/app-photo.webp" width="600" height="1333" alt="GeoSnap’s Android photo viewer showing a saved picture and location" loading="lazy" decoding="async">
+          <figcaption>GeoSnap on Android, with sample captures</figcaption>
+        </figure>
       </div>
-      <ol class="install-list">
-        <li>Download the APK on your Android phone.</li>
-        <li>Open the downloaded file. If Android asks, allow your browser or Files app to install it.</li>
-        <li>Open GeoSnap Preview and choose which permissions to allow.</li>
-      </ol>
+    </section>
+
+    <section class="features" id="features" aria-labelledby="features-title">
+      <div class="section-inner">
+        <p class="eyebrow">Everything in the box</p>
+        <h2 id="features-title">Built for the field,<br><em>not for ads.</em></h2>
+        <ul class="feature-grid" role="list">
+          <li data-reveal><span class="feature-icon" aria-hidden="true">◎</span><h3>Pro camera controls</h3><p>Focus, exposure, zoom, white balance, timer, grid, and HDR or Night where your lens supports it.</p></li>
+          <li data-reveal><span class="feature-icon" aria-hidden="true">⌖</span><h3>Honest GPS</h3><p>The fix is frozen at the shutter with its accuracy and age. No fake precision, and photos still save without a signal.</p></li>
+          <li data-reveal><span class="feature-icon" aria-hidden="true">▦</span><h3>Trips &amp; Places</h3><p>File captures under a trip, browse by day, and find every shot on a zoomable map.</p></li>
+          <li data-reveal><span class="feature-icon" aria-hidden="true">▤</span><h3>Photo layouts</h3><p>Postcard, field record, photo strip, before &amp; after and contact sheet — ready to share.</p></li>
+          <li data-reveal><span class="feature-icon" aria-hidden="true">⇪</span><h3>Work exports</h3><p>CSV or ZIP with original files, a JSON manifest and SHA-256 checksums for each file.</p></li>
+          <li data-reveal><span class="feature-icon" aria-hidden="true">⛨</span><h3>Private by default</h3><p>No account and no tracking. Everything stays on your phone until you choose to share it.</p></li>
+        </ul>
+        <div class="screen-row" data-reveal>
+          <figure><img src="assets/app-gallery.webp" width="600" height="1333" alt="GeoSnap Photos gallery grouped by date" loading="lazy" decoding="async"><figcaption>Photos, grouped by day and trip</figcaption></figure>
+          <figure><img src="assets/app-places.webp" width="600" height="1333" alt="GeoSnap Places map with photo pins and place albums" loading="lazy" decoding="async"><figcaption>Places, a map of every shot</figcaption></figure>
+          <figure><img src="assets/app-photo.webp" width="600" height="1333" alt="GeoSnap photo viewer with Share, Place, Details and Delete actions" loading="lazy" decoding="async"><figcaption>Viewer with place and details</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene arrival" id="download-section" data-scene aria-labelledby="arrival-title">
+      <img class="scene-image" src="assets/journey-arrival.webp" alt="" width="1672" height="941" loading="lazy" decoding="async">
+      <div class="scene-content">
+        <p class="eyebrow">Android 8 and up · Free</p>
+        <h2 id="arrival-title">Window seat.<br><em>Yours again.</em></h2>
+        <p>No ads. No account. Just the camera and the place you’re in.</p>
+        <a class="button" data-download href="https://github.com/NoticedXAaryan/Geosnap/releases/download/android-preview-v1.0.0/geosnap-preview.apk"><span data-download-label>Download for Android</span> <span aria-hidden="true">↓</span></a>
+        <p class="release-meta" data-release-meta aria-live="polite">Android 8.0+ · Free</p>
+        <p class="preview-note" data-preview-note hidden>This is a preview build. It installs as “GeoSnap Preview” alongside any other GeoSnap.</p>
+        <ol class="install-steps">
+          <li>Download the APK on your Android phone.</li>
+          <li>Open it. If asked, allow your browser or Files app to install apps.</li>
+          <li>Launch GeoSnap and choose which permissions to allow.</li>
+        </ol>
+        <p class="share-link">Share this link: <a href="download/">geospace.aaaryan.space/download</a></p>
+        <p class="download-guide" data-download-guide hidden aria-live="polite">Your download has started. Open the APK from your notifications or Files app to install it. <a href="help.html#install">Installation help</a></p>
+      </div>
     </section>
   </main>
-  <footer class="site-footer wrap"><span>GeoSnap for Android</span><a href="https://github.com/NoticedXAaryan/Geosnap">Source repository ↗</a></footer>
-  <script src="release.js" defer></script>
+
+  <footer class="footer">
+    <a class="brand" href="./"><img src="assets/geosnap-mark.png" width="38" height="38" alt="">GeoSnap</a>
+    <nav aria-label="Footer navigation"><a href="about.html">About</a><a href="help.html">Help</a><a href="help.html#support">Support GeoSnap</a><a href="https://github.com/NoticedXAaryan/Geosnap/releases">Releases ↗</a><a href="https://github.com/NoticedXAaryan/Geosnap">GitHub ↗</a></nav>
+    <button class="motion-toggle" type="button" aria-pressed="false" hidden>Pause motion</button>
+  </footer>
 </body>
 </html>

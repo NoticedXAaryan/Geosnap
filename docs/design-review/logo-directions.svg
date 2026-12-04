@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" aria-labelledby="title desc">
+  <title id="title">GeoSnap logo directions</title>
+  <desc id="desc">Three logo studies with wordmarks and small monochrome previews. Tagged Shutter combines a camera silhouette with a location cutout. Route Frame uses a route inside a viewfinder. Photo Marker combines a photo with a map marker.</desc>
+  <defs>
+    <symbol id="shutter" viewBox="0 0 96 96">
+      <path fill="currentColor" fill-rule="evenodd" d="M21 26h13l6-8h16l6 8h13a11 11 0 0 1 11 11v31a11 11 0 0 1-11 11H21a11 11 0 0 1-11-11V37a11 11 0 0 1 11-11Zm27 10c-9.4 0-16 6.5-16 14.7 0 8 8.4 16.2 16 22.3 7.6-6.1 16-14.3 16-22.3C64 42.5 57.4 36 48 36Z"/>
+      <path fill="var(--accent,currentColor)" d="m48 44 6 6-6 6-6-6Z"/>
+    </symbol>
+    <symbol id="route" viewBox="0 0 96 96">
+      <path d="M15 35V24a9 9 0 0 1 9-9h13m22 0h13a9 9 0 0 1 9 9v11M15 61v11a9 9 0 0 0 9 9h13m22 0h13a9 9 0 0 0 9-9V61" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>
+      <path d="M63 34H45a12 12 0 0 0 0 24h17" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+      <path fill="var(--accent,currentColor)" d="m63 49 9 9-9 9-9-9Z"/>
+    </symbol>
+    <symbol id="marker" viewBox="0 0 96 96">
+      <path fill="currentColor" fill-rule="evenodd" d="M48 10c-19 0-34 13.2-34 31.6 0 19 19 35.9 34 46.4 15-10.5 34-27.4 34-46.4C82 23.2 67 10 48 10ZM29 27h38a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H29a4 4 0 0 1-4-4V31a4 4 0 0 1 4-4Z"/>
+      <path fill="currentColor" d="m29 55 13-15 8 9 7-7 10 13Z"/>
+      <path fill="var(--accent,currentColor)" d="m58 31 4 4-4 4-4-4Z"/>
+    </symbol>
+    <style>
+      .serif{font-family:Georgia,serif}
+      .sans{font-family:Arial,sans-serif}
+      .mono{font-family:Consolas,monospace;letter-spacing:2px}
+      .gold{color:#f5c451;--accent:#f38b6d}
+      .ink{color:#24201c;--accent:#24201c}
+      .white{color:#f7f1e5;--accent:#f7f1e5}
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#f7f1e5"/>
+  <text class="mono" x="46" y="50" font-size="15" fill="#845237">GEOSNAP / IDENTITY STUDY</text>
+  <text class="serif" x="46" y="115" font-size="56" fill="#24201c">A camera that records a place.</text>
+  <text class="sans" x="48" y="150" font-size="18" fill="#605447">Three marks for the Android launcher, website and photo stamps.</text>
+
+  <g transform="translate(46 188)">
+    <rect width="350" height="520" rx="20" fill="#fffaf1" stroke="#e2d3be"/>
+    <text class="mono" x="23" y="40" font-size="14" fill="#845237">A / TAGGED SHUTTER</text>
+    <text class="sans" x="23" y="68" font-size="15" font-weight="700" fill="#24201c">Recommended</text>
+    <rect x="22" y="86" width="306" height="233" rx="14" fill="#171719"/>
+    <use x="108" y="102" width="134" height="134" href="#shutter" class="gold"/>
+    <text class="sans" x="175" y="271" text-anchor="middle" font-size="35" font-weight="700" letter-spacing="-1.6" fill="#f7f1e5">GeoSnap</text>
+    <text class="sans" x="23" y="357" font-size="16" fill="#605447">A camera body with the location</text>
+    <text class="sans" x="23" y="381" font-size="16" fill="#605447">mark cut out of its center.</text>
+    <rect x="23" y="430" width="56" height="56" rx="13" fill="#f0e4cf"/>
+    <use x="39" y="446" width="24" height="24" href="#shutter" class="ink"/>
+    <rect x="90" y="430" width="56" height="56" rx="13" fill="#171719"/>
+    <use x="106" y="446" width="24" height="24" href="#shutter" class="white"/>
+    <text class="mono" x="163" y="464" font-size="11" fill="#605447">24 PX / ONE COLOR</text>
+  </g>
+  <g transform="translate(425 188)">
+    <rect width="350" height="520" rx="20" fill="#fffaf1" stroke="#e2d3be"/>
+    <text class="mono" x="23" y="40" font-size="14" fill="#845237">B / ROUTE FRAME</text>
+    <rect x="22" y="86" width="306" height="233" rx="14" fill="#171719"/>
+    <use x="108" y="102" width="134" height="134" href="#route" class="gold"/>
+    <text class="sans" x="175" y="271" text-anchor="middle" font-size="35" font-weight="700" letter-spacing="-1.6" fill="#f7f1e5">GeoSnap</text>
+    <text class="sans" x="23" y="357" font-size="16" fill="#605447">A route curves through a viewfinder</text>
+    <text class="sans" x="23" y="381" font-size="16" fill="#605447">and ends at the tagged point.</text>
+    <rect x="23" y="430" width="56" height="56" rx="13" fill="#f0e4cf"/>
+    <use x="39" y="446" width="24" height="24" href="#route" class="ink"/>
+    <rect x="90" y="430" width="56" height="56" rx="13" fill="#171719"/>
+    <use x="106" y="446" width="24" height="24" href="#route" class="white"/>
+    <text class="mono" x="163" y="464" font-size="11" fill="#605447">24 PX / ONE COLOR</text>
+  </g>
+  <g transform="translate(804 188)">
+    <rect width="350" height="520" rx="20" fill="#fffaf1" stroke="#e2d3be"/>
+    <text class="mono" x="23" y="40" font-size="14" fill="#845237">C / PHOTO MARKER</text>
+    <rect x="22" y="86" width="306" height="233" rx="14" fill="#171719"/>
+    <use x="108" y="102" width="134" height="134" href="#marker" class="gold"/>
+    <text class="sans" x="175" y="271" text-anchor="middle" font-size="35" font-weight="700" letter-spacing="-1.6" fill="#f7f1e5">GeoSnap</text>
+    <text class="sans" x="23" y="357" font-size="16" fill="#605447">A map marker frames a photograph,</text>
+    <text class="sans" x="23" y="381" font-size="16" fill="#605447">with a diamond as the last light.</text>
+    <rect x="23" y="430" width="56" height="56" rx="13" fill="#f0e4cf"/>
+    <use x="39" y="446" width="24" height="24" href="#marker" class="ink"/>
+    <rect x="90" y="430" width="56" height="56" rx="13" fill="#171719"/>
+    <use x="106" y="446" width="24" height="24" href="#marker" class="white"/>
+    <text class="mono" x="163" y="464" font-size="11" fill="#605447">24 PX / ONE COLOR</text>
+  </g>
+</svg>

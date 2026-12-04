@@ -1,6 +1,11 @@
 package com.geosnap.app
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.request.crossfade
+import coil3.video.VideoFrameDecoder
 import com.geosnap.app.core.data.CaptureRepository
 import com.geosnap.app.core.data.PreferencesRepository
 import com.geosnap.app.core.geo.Http
@@ -12,6 +17,7 @@ import com.geosnap.app.core.media.CaptureSaver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import java.io.File
 
@@ -26,9 +32,12 @@ class AppContainer(app: Application) {
     val weather = WeatherClient(http)
     val location = LocationRepository(app, scope, placeLookup)
     val saver = CaptureSaver(app, scope, captures, prefs, location, weather, http)
+    val logos = com.geosnap.app.core.media.LogoStore(app).also { store ->
+        scope.launch { saver.renderer.logo = store.load() }
+    }
 }
 
-class GeoSnapApplication : Application() {
+class GeoSnapApplication : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
@@ -43,4 +52,11 @@ class GeoSnapApplication : Application() {
         container = AppContainer(this)
         container.saver.resumePending()
     }
+
+    /** Thumbnails fade in instead of popping; video files decode a poster frame. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .crossfade(180)
+            .components { add(VideoFrameDecoder.Factory()) }
+            .build()
 }

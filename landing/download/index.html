@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download GeoSnap for Android</title>
+  <meta name="description" content="Download the latest GeoSnap APK for Android 8.0 and newer.">
+  <meta name="theme-color" content="#102122">
+  <meta property="og:title" content="Download GeoSnap for Android">
+  <meta property="og:description" content="The free, ad-free Android camera that keeps the place.">
+  <meta property="og:image" content="https://geospace.aaaryan.space/assets/journey-arrival.webp">
+  <link rel="icon" href="../assets/geosnap-mark.png">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../release.js" defer></script>
+  <script defer>
+    // Start the download automatically on Android; elsewhere, show the button and instructions.
+    addEventListener('DOMContentLoaded', () => {
+      if (!/Android/i.test(navigator.userAgent)) {
+        document.querySelector('#desktop-note').hidden = false;
+        return;
+      }
+      window.geosnapRelease.then(release => {
+        document.querySelectorAll('[data-download-guide]').forEach(n => { n.hidden = false; });
+        location.href = release.url;
+      });
+    });
+  </script>
+</head>
+<body class="inside">
+  <header class="masthead"><a class="brand" href="../"><img src="../assets/geosnap-mark.png" width="42" height="42" alt="">GeoSnap</a><nav aria-label="Main navigation"><a href="../about.html">About</a><a href="../help.html">Help</a></nav></header>
+  <main id="main" class="scene arrival" style="min-height: 80svh">
+    <img class="scene-image" src="../assets/journey-arrival.webp" alt="" width="1672" height="941">
+    <div class="scene-content">
+      <p class="eyebrow">GeoSnap for Android</p>
+      <h1>Your download<br><em>is ready.</em></h1>
+      <a class="button" data-download href="https://github.com/NoticedXAaryan/Geosnap/releases/download/android-preview-v1.0.0/geosnap-preview.apk"><span data-download-label>Download for Android</span> <span aria-hidden="true">↓</span></a>
+      <p class="release-meta" data-release-meta aria-live="polite">Android 8.0+ · Free</p>
+      <p class="preview-note" data-preview-note hidden>Preview build: installs as “GeoSnap Preview”.</p>
+      <p class="download-guide" data-download-guide hidden aria-live="polite">Downloading… When it finishes, open the APK from your notifications or Files app. <a href="../help.html#install">Installation help</a></p>
+      <p id="desktop-note" class="share-link" hidden>On a computer? Open <strong>geospace.aaaryan.space/download</strong> on your Android phone instead.</p>
+    </div>
+  </main>
+</body>
+</html>

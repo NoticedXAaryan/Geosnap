@@ -36,6 +36,21 @@ import kotlin.math.min
  * laid out in the same 360-unit design space and scaled to the photo, so it stays sharp at 12 MP.
  */
 class StampRenderer(context: Context) {
+    /** The user's logo (see LogoStore); drawn inside the stamp when the content asks for it. */
+    @Volatile var logo: Bitmap? = null
+
+    private fun logoFor(content: StampContent): Bitmap? = if (content.logo) logo?.takeUnless { it.isRecycled } else null
+
+    /** Draws [bmp] fitted inside [box] (aspect kept), vertically centred, right- or left-aligned. */
+    private fun drawLogo(c: Canvas, bmp: Bitmap, box: RectF, alignRight: Boolean): Float {
+        val k = min(box.width() / bmp.width, box.height() / bmp.height)
+        val w = bmp.width * k
+        val h = bmp.height * k
+        val left = if (alignRight) box.right - w else box.left
+        val top = box.top + (box.height() - h) / 2
+        c.drawBitmap(bmp, null, RectF(left, top, left + w, top + h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        return w
+    }
     private val label: Typeface = ResourcesCompat.getFont(context, R.font.manrope_semibold) ?: Typeface.DEFAULT_BOLD
     private val meta: Typeface = ResourcesCompat.getFont(context, R.font.spacemono_regular) ?: Typeface.MONOSPACE
     private val body: Typeface = ResourcesCompat.getFont(context, R.font.manrope_regular) ?: Typeface.DEFAULT
@@ -101,7 +116,10 @@ class StampRenderer(context: Context) {
         val shadow = style == OverlayStyle.Minimal
         val bar = if (style == OverlayStyle.Card) 3f * s + 8f * s else 0f
         val maxBox = (w - margin * 2) * 0.94f
-        val inner = (maxBox - padH * 2 - bar).toInt()
+        val logoBmp = logoFor(content)
+        val logoH = (titleSize * 1.3f + lineSize * 1.45f * content.lines.size.coerceAtMost(2)).coerceAtLeast(titleSize * 1.6f)
+        val logoW = logoBmp?.let { min(logoH * it.width / it.height.toFloat(), logoH * 2.2f) + 8f * s } ?: 0f
+        val inner = (maxBox - padH * 2 - bar - logoW).toInt()
 
         val titlePaint = text(label, titleSize, Color.WHITE, shadow).apply { if (style == OverlayStyle.Bold) letterSpacing = 0.6f / 15f }
         val linePaint = text(meta, lineSize, 0xDBFFFFFF.toInt(), shadow)
@@ -110,7 +128,7 @@ class StampRenderer(context: Context) {
 
         val textW = max(titleLayout?.contentWidth() ?: 0f, lineLayouts.maxOfOrNull { it.contentWidth() } ?: 0f)
         val textH = (titleLayout?.height ?: 0) + lineLayouts.sumOf { it.height }
-        val boxW = min(maxBox, ceil(textW) + padH * 2 + bar)
+        val boxW = min(maxBox, ceil(textW) + padH * 2 + bar + logoW)
         val boxH = textH + padV * 2
         val left = when (position) {
             OverlayPosition.Left -> margin
@@ -136,7 +154,8 @@ class StampRenderer(context: Context) {
             else -> { bg.color = 0xA8140A0C.toInt(); c.drawRoundRect(rect, 18 * s, 18 * s, bg) }
         }
         var y = top + padV
-        val x = left + padH + bar
+        if (logoBmp != null) drawLogo(c, logoBmp, RectF(left + padH + bar, top + padV, left + padH + bar + logoW - 8f * s, top + boxH - padV), alignRight = false)
+        val x = left + padH + bar + logoW
         titleLayout?.let { c.save(); c.translate(x, y); it.draw(c); c.restore(); y += it.height }
         for (l in lineLayouts) { c.save(); c.translate(x, y); l.draw(c); c.restore(); y += l.height }
     }
@@ -177,8 +196,12 @@ class StampRenderer(context: Context) {
 
         val padH = 9f * s
         val padV = 7f * s
-        val panelRight = w - gap
-        val inner = (panelRight - panelLeft - padH * 2).toInt()
+        // On landscape frames keep the card the size it would be on a portrait photo instead of a full-width bar.
+        val panelRight = min(w - gap, panelLeft + (BASE_WIDTH - 92f) * s)
+        val logoBmp = logoFor(content)
+        val logoBox = 40f * s
+        val logoW = logoBmp?.let { min(logoBox * it.width / it.height.toFloat(), logoBox * 2.2f) + 8f * s } ?: 0f
+        val inner = (panelRight - panelLeft - padH * 2 - logoW).toInt()
         val addr = layout(content.title, text(label, 11f * s, Color.WHITE), inner, 2, 14f * s)
         val metaPaint = text(meta, 8.6f * s, 0xE0FFFFFF.toInt())
         val metaLines = listOfNotNull(coords, time).map { layout(it, metaPaint, inner, 1, 12f * s) }
@@ -189,6 +212,7 @@ class StampRenderer(context: Context) {
         val panel = RectF(panelLeft, bottom - panelH, panelRight, bottom)
         c.drawRoundRect(panel, 10 * s, 10 * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x9E000000.toInt() })
 
+        if (logoBmp != null) drawLogo(c, logoBmp, RectF(panel.right - padH - logoW + 8f * s, panel.top + padV, panel.right - padH, panel.bottom - padV), alignRight = true)
         var y = panel.top + (panelH - contentH) / 2
         val x = panel.left + padH
         c.save(); c.translate(x, y); addr.draw(c); c.restore(); y += addr.height
@@ -198,19 +222,24 @@ class StampRenderer(context: Context) {
             val base = y + 11f * s
             val ic = text(icons, 9f * s, Color.WHITE)
             val small = text(meta, 8.4f * s, 0xE0FFFFFF.toInt())
+            val f = content.weatherFields
             var cx = x
-            c.drawText(Icons.wind.outline, cx, base, ic); cx += 10f * s
-            val wind = " ${weather.windKmh}km/h"; c.drawText(wind, cx, base, small); cx += small.measureText(wind) + 8f * s
-            c.drawText(Icons.water.outline, cx, base, ic); cx += 10f * s
-            c.drawText(" ${weather.humidity}%", cx, base, small)
+            if (f.wind) {
+                c.drawText(Icons.wind.outline, cx, base, ic); cx += 10f * s
+                val wind = " ${weather.windKmh}km/h"; c.drawText(wind, cx, base, small); cx += small.measureText(wind) + 8f * s
+            }
+            if (f.humidity) {
+                c.drawText(Icons.water.outline, cx, base, ic); cx += 10f * s
+                c.drawText(" ${weather.humidity}%", cx, base, small)
+            }
             val d = WeatherLogic.describe(weather.code)
             val tempPaint = text(label, 11f * s, Color.WHITE)
-            val temp = " ${weather.tempC}°C"
+            val temp = if (f.temperature) " ${weather.tempC}°C" else ""
             val tw = tempPaint.measureText(temp)
             val wi = text(icons, 12f * s, YELLOW)
-            val right = panel.right - padH
-            c.drawText(temp, right - tw, base, tempPaint)
-            c.drawText(d.icon.outline, right - tw - 13f * s, base + 1f * s, wi)
+            val right = panel.right - padH - logoW
+            if (f.temperature) c.drawText(temp, right - tw, base, tempPaint)
+            if (f.condition) c.drawText(d.icon.outline, right - tw - 13f * s, base + 1f * s, wi)
         }
     }
 

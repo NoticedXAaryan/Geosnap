@@ -90,8 +90,10 @@ enum class ChipStatus { Getting, Ready, Near, Coords, Stale, Off, Unavailable }
 data class CameraChip(val status: ChipStatus, val label: String)
 
 /** Short status shown on the camera. Never blocks capture. */
-fun buildCameraChip(permission: PermissionState, fix: LocationFix?, place: ResolvedPlace?, error: String?, units: DistanceUnit, now: Long): CameraChip {
-    if (permission == PermissionState.Denied) return CameraChip(ChipStatus.Off, "Location off")
+fun buildCameraChip(permission: PermissionState, fix: LocationFix?, place: ResolvedPlace?, error: String?, units: DistanceUnit, now: Long, servicesOn: Boolean = true, precise: Boolean = true): CameraChip {
+    if (permission == PermissionState.Denied) return CameraChip(ChipStatus.Off, "Location off · Tap to allow")
+    if (permission == PermissionState.Granted && !servicesOn) return CameraChip(ChipStatus.Off, "Location is off · Tap to turn on")
+    if (permission == PermissionState.Granted && !precise && fix == null) return CameraChip(ChipStatus.Getting, "Approximate only · Tap for precise")
     val cls = FixRules.classifyFix(fix, now)
     if (cls == FixRules.FixClass.None || fix == null) {
         if (error != null) return CameraChip(ChipStatus.Unavailable, "Location unavailable")
