@@ -1,7 +1,18 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#102122"><title>Page not found — GeoSnap</title><link rel="icon" href="/assets/geosnap-mark.png"><link rel="stylesheet" href="/style.css"></head>
-<body class="inside">
-<header class="masthead"><a class="brand" href="/"><img src="/assets/geosnap-mark.png" width="42" height="42" alt="">GeoSnap</a><nav aria-label="Main navigation"><a href="/about.html">About</a><a href="/help.html">Help</a></nav><a class="top-download" href="/download/">Get the app</a></header>
-<main id="main" class="notfound"><p class="eyebrow">404</p><h1>Wrong <em>stop.</em></h1><p>This page doesn’t exist. The journey continues from the home page.</p><p><a class="button" href="/">Back to GeoSnap</a></p></main>
-</body></html>
+<head>
+  <meta charset="utf-8">
+  <title>GeoSnap has moved</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://geospace.aaaryan.space/">
+  <meta http-equiv="refresh" content="0; url=https://geospace.aaaryan.space/">
+  <script>
+    // GeoSnap moved to geospace.aaaryan.space. Keep old links working, page by page.
+    var map = { '': '/', 'index.html': '/', 'about.html': '/about/', 'help.html': '/help/', 'download': '/download/', 'download/': '/download/', 'download/index.html': '/download/' };
+    var path = location.pathname.replace(/^\/Geosnap\/?/i, '');
+    location.replace('https://geospace.aaaryan.space' + (map[path] || '/') + location.hash);
+  </script>
+  <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#171914;color:#fffdf4;font:16px/1.5 system-ui,sans-serif}a{color:#ffe33b}</style>
+</head>
+<body><p>GeoSnap has moved to <a href="https://geospace.aaaryan.space/">geospace.aaaryan.space</a>.</p></body>
+</html>
