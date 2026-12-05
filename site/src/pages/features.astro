@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
 import Icon from '../components/Icon.astro';
 import Stamp from '../components/Stamp.astro';
 ---
@@ -11,7 +12,7 @@ import Stamp from '../components/Stamp.astro';
   image="/assets/photo-ridge.webp"
 >
   <section class="page-head">
-    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <DotField variant="mesh" class="head-field" />
     <Contours rings={10} />
     <div class="wrap">
       <p class="eyebrow" data-reveal>Features</p>

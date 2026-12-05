@@ -24,7 +24,7 @@ android {
 
     defaultConfig {
         applicationId = if (previewBuild) "com.geosnap.app.preview" else "com.geosnap.app"
-        manifestPlaceholders["geosnapAppLabel"] = if (previewBuild) "GeoSnap Preview" else "GeoSnap"
+        manifestPlaceholders["geosnapAppLabel"] = "GeoSnap"
         minSdk = 26
         targetSdk = 36
         // v0 (Expo) shipped versionCode 2; v1 starts above it so it installs as an upgrade.

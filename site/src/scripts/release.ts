@@ -2,7 +2,7 @@
 // The release baked into the page at build time is authoritative (each new release redeploys the
 // site); a live GitHub check refreshes it in between, and failing that check changes nothing.
 
-export interface Release { url: string; version: string; preview: boolean; size?: number }
+export interface Release { url: string; version: string; size?: number }
 
 const REPO = 'NoticedXAaryan/Geosnap';
 const baked: Release | null = (() => {
@@ -10,24 +10,21 @@ const baked: Release | null = (() => {
 })();
 
 interface GhAsset { name: string; browser_download_url: string; size: number }
-interface GhRelease { tag_name: string; draft: boolean; assets?: GhAsset[] }
+interface GhRelease { tag_name: string; draft: boolean; prerelease: boolean; assets?: GhAsset[] }
 
 async function fromGitHub(): Promise<Release | null> {
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, { headers: { Accept: 'application/vnd.github+json' } });
   if (!res.ok) return null;
-  const releases = ((await res.json()) as GhRelease[]).filter((r) => !r.draft);
-  const pick = (prefix: string, preview: boolean): Release | null => {
-    for (const r of releases) {
-      if (!r.tag_name.startsWith(prefix)) continue;
-      const file = r.assets?.find((a) => a.name.endsWith('.apk'));
-      if (file) return { url: file.browser_download_url, version: r.tag_name.slice(prefix.length), size: file.size, preview };
-    }
-    return null;
-  };
-  return pick('android-v', false) ?? pick('android-preview-v', true);
+  // Newest published release (test builds are GitHub pre-releases and are skipped).
+  for (const r of ((await res.json()) as GhRelease[])) {
+    if (r.draft || r.prerelease || !/^android-(preview-)?v\d/.test(r.tag_name)) continue;
+    const file = r.assets?.find((a) => a.name === 'geosnap.apk') ?? r.assets?.find((a) => a.name.endsWith('.apk'));
+    if (file) return { url: file.browser_download_url, version: r.tag_name.replace(/^android-(preview-)?v/, ''), size: file.size };
+  }
+  return null;
 }
 
-const KEY = 'gs-release-v3';
+const KEY = 'gs-release-v4';
 async function resolve(): Promise<Release | null> {
   try {
     const hit = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
@@ -44,10 +41,9 @@ async function resolve(): Promise<Release | null> {
 
 function apply(r: Release) {
   document.querySelectorAll<HTMLAnchorElement>('a[data-download]').forEach((a) => { a.href = r.url; });
-  document.querySelectorAll('[data-download-label]').forEach((n) => { n.textContent = r.preview ? 'Download Android preview' : 'Download for Android'; });
-  const meta = [`Version ${r.version}${r.preview ? ' preview' : ''}`, r.size ? `${(r.size / 1e6).toFixed(1)} MB` : null, 'Android 8.0+'].filter(Boolean).join(' · ');
+  document.querySelectorAll('[data-download-label]').forEach((n) => { n.textContent = 'Download for Android'; });
+  const meta = [`Version ${r.version}`, r.size ? `${(r.size / 1e6).toFixed(1)} MB` : null, 'Android 8.0+'].filter(Boolean).join(' · ');
   document.querySelectorAll('[data-release-meta]').forEach((n) => { n.textContent = meta; });
-  document.querySelectorAll<HTMLElement>('[data-preview-note]').forEach((n) => { n.hidden = !r.preview; });
 }
 
 if (baked) apply(baked);

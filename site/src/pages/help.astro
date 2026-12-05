@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
 import Icon from '../components/Icon.astro';
 
 const fixes = [
@@ -21,7 +22,7 @@ const faqSchema = { '@type': 'FAQPage', mainEntity: faq.concat(fixes.map((f) => 
 ---
 <Base title="Help — GeoSnap" description="Install GeoSnap on Android in four steps, plus quick fixes for place names, location, video, sharing and updates." page="help" schema={[faqSchema]}>
   <section class="page-head">
-    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <DotField variant="mesh" class="head-field" />
     <Contours rings={10} />
     <div class="wrap">
       <p class="eyebrow" data-reveal>Help</p>

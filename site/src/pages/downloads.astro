@@ -1,12 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
 import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
 import Icon from '../components/Icon.astro';
 import { getReleases, getLatest, formatDate, formatSize } from '../lib/releases';
 
 const releases = await getReleases();
 const latest = await getLatest();
-const older = releases.filter((r) => r.tag !== latest?.tag);
+const older = releases.filter((r) => r.tag !== latest?.tag && r.apk);
 const schema = latest ? [{
   '@type': 'SoftwareApplication', name: `GeoSnap ${latest.version}`, softwareVersion: latest.version,
   operatingSystem: 'Android 8.0+', applicationCategory: 'PhotographyApplication', datePublished: latest.date,
@@ -16,7 +17,7 @@ const schema = latest ? [{
 ---
 <Base title="Downloads — GeoSnap" description="Download the latest GeoSnap APK for Android, or any previous version, with release notes and SHA-256 checksums." page="downloads" schema={schema}>
   <section class="page-head">
-    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <DotField variant="mesh" class="head-field" />
     <Contours rings={10} />
     <div class="wrap">
       <p class="eyebrow" data-reveal>Downloads</p>
@@ -31,8 +32,7 @@ const schema = latest ? [{
         <article class="dl-latest" data-reveal>
           <div class="dl-main">
             <div class="dl-badges">
-              <span class={`badge ${latest.channel}`}>{latest.channel === 'stable' ? 'Stable' : 'Preview'}</span>
-              <span class="badge plain">Latest</span>
+              <span class="badge release">Latest</span>
             </div>
             <h2 id="latest-title">GeoSnap {latest.version}</h2>
             <p class="dl-meta">{formatDate(latest.date)}{latest.apk && ` · ${formatSize(latest.apk.size)}`} · Android 8.0+</p>
@@ -63,9 +63,9 @@ const schema = latest ? [{
     <div class="wrap">
       <h2 id="channels-title" class="sr-only">Which version should I pick?</h2>
       <div class="channels">
-        <div class="channel" data-reveal><span class="badge stable">Stable</span><h3>For everyone</h3><p>Tested and signed. Installs as “GeoSnap”.</p></div>
-        <div class="channel" data-reveal data-delay=".06"><span class="badge preview">Preview</span><h3>Try new things first</h3><p>Newest features, tested on fewer phones. Installs as “GeoSnap Preview”, next to the stable app.</p></div>
-        <div class="channel" data-reveal data-delay=".12"><Icon name="update" class="hl" /><h3>Updates itself</h3><p>Once installed, GeoSnap tells you when a new version is ready.</p></div>
+        <div class="channel" data-reveal><Icon name="download" class="hl" /><h3>Download once</h3><p>About 5 MB. Android 8 and up.</p></div>
+        <div class="channel" data-reveal data-delay=".06"><Icon name="update" class="hl" /><h3>Updates itself</h3><p>GeoSnap tells you when a new version is ready.</p></div>
+        <div class="channel" data-reveal data-delay=".12"><Icon name="lock" class="hl" /><h3>Verified</h3><p>Every version lists its SHA-256 checksum.</p></div>
       </div>
     </div>
   </section>
@@ -78,7 +78,7 @@ const schema = latest ? [{
           {older.map((r) => (
             <li class="version" data-reveal>
               <div class="v-head">
-                <span class={`badge ${r.channel}`}>{r.channel === 'stable' ? 'Stable' : 'Preview'}</span>
+                {r.channel === 'test' && <span class="badge test">Test build</span>}
                 <strong>{r.version}</strong>
                 <span class="v-date">{formatDate(r.date)}{r.apk && ` · ${formatSize(r.apk.size)}`}</span>
               </div>
@@ -100,8 +100,8 @@ const schema = latest ? [{
       <div><p class="eyebrow">Optional</p><h2 id="verify-title">Check your download.</h2></div>
       <div>
         <p class="lede">Each release lists the APK's SHA-256. Compare it with your file to be sure it's the real one.</p>
-        <pre class="cmd"><code>certutil -hashfile geosnap-preview.apk SHA256</code></pre>
-        <p class="muted" style="font-size:.95rem">On a Mac or Linux: <code>shasum -a 256 geosnap-preview.apk</code></p>
+        <pre class="cmd"><code>certutil -hashfile geosnap.apk SHA256</code></pre>
+        <p class="muted" style="font-size:.95rem">On a Mac or Linux: <code>shasum -a 256 geosnap.apk</code></p>
       </div>
     </div>
   </section>

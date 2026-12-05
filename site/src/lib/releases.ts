@@ -5,7 +5,8 @@
 export interface Release {
   tag: string;
   version: string;
-  channel: 'stable' | 'preview';
+  /** 'release' for published versions, 'test' for GitHub pre-releases (test builds). */
+  channel: 'release' | 'test';
   name: string;
   date: string;
   url: string;
@@ -17,23 +18,21 @@ export interface Release {
 const REPO = 'NoticedXAaryan/Geosnap';
 
 interface GhRelease {
-  tag_name: string; name: string | null; draft: boolean; published_at: string; html_url: string; body: string | null;
+  tag_name: string; name: string | null; draft: boolean; prerelease: boolean; published_at: string; html_url: string; body: string | null;
   assets: { name: string; browser_download_url: string; size: number }[];
 }
 
 function parse(r: GhRelease): Release | null {
-  const stable = r.tag_name.startsWith('android-v');
-  const preview = r.tag_name.startsWith('android-preview-v');
-  if (!stable && !preview) return null;
+  if (!/^android-(preview-)?v\d/.test(r.tag_name)) return null;
   const version = r.tag_name.replace(/^android-(preview-)?v/, '');
-  const apk = r.assets.find((a) => a.name.endsWith('.apk'));
+  const apk = r.assets.find((a) => a.name === 'geosnap.apk') ?? r.assets.find((a) => a.name.endsWith('.apk'));
   const body = r.body ?? '';
   const sha256 = body.match(/SHA-256:\s*([A-Fa-f0-9]{64})/)?.[1]?.toLowerCase();
   // Release notes: the bullet list in the body.
   const notes = body.split('\n').map((l) => l.trim()).filter((l) => /^[-*] /.test(l)).map((l) => l.slice(2).replace(/\*\*/g, ''));
   return {
-    tag: r.tag_name, version, channel: stable ? 'stable' : 'preview',
-    name: r.name ?? `GeoSnap ${version}`, date: r.published_at, url: r.html_url,
+    tag: r.tag_name, version, channel: r.prerelease ? 'test' : 'release',
+    name: `GeoSnap ${version}`, date: r.published_at, url: r.html_url,
     apk: apk ? { name: apk.name, url: apk.browser_download_url, size: apk.size } : undefined,
     sha256, notes,
   };
@@ -57,10 +56,10 @@ export function getReleases(): Promise<Release[]> {
   return cache;
 }
 
-/** Newest stable release, or the newest preview while there is no stable one yet. */
+/** Newest published (non-test) release. */
 export async function getLatest(): Promise<Release | undefined> {
   const all = await getReleases();
-  return all.find((r) => r.channel === 'stable') ?? all.find((r) => r.channel === 'preview');
+  return all.find((r) => r.channel === 'release' && r.apk) ?? all.find((r) => r.apk);
 }
 
 export const formatSize = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;

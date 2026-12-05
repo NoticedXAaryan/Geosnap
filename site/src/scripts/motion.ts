@@ -86,7 +86,10 @@ function hero() {
   tl.fromTo(phone, { rotateX: 24, rotateZ: -16, rotateY: 12, y: 0, scale: .96 }, { rotateX: 0, rotateZ: 0, rotateY: 0, y: () => -window.innerHeight * 0.3, scale: 1.08, ease: 'none' }, 0)
     .to(word, { y: () => -window.innerHeight * 0.16, opacity: 0, scale: .94, ease: 'none', duration: .6 }, 0)
     .to('[data-hero] .contours', { scale: 1.35, opacity: .35, ease: 'none' }, 0)
-    .to('[data-hero-card], [data-hero-hint]', { opacity: 0, y: 20, ease: 'none', duration: .25 }, 0);
+    .to('[data-hero-card], [data-hero-hint]', { opacity: 0, y: 20, ease: 'none', duration: .25 }, 0)
+    // Leave before the stage scrolls away, so nothing is cut off at its edge.
+    .to($('.hero-phone', root), { opacity: 0, y: () => -window.innerHeight * 0.08, ease: 'none', duration: .22 }, .78)
+    .to($('.contours', root), { opacity: 0, ease: 'none', duration: .22 }, .78);
 }
 
 function interlude() {

@@ -99,15 +99,20 @@ class AndroidUpdates(private val http: Http) {
         val releases = runCatching { Json.parseToJsonElement(body) as JsonArray }.getOrNull() ?: return false
         for (r in releases) {
             val o = r.jsonObject
+            // Test builds are GitHub pre-releases: only people who install them by hand get them.
+            if (o["draft"]?.jsonPrimitive?.content == "true" || o["prerelease"]?.jsonPrimitive?.content == "true") continue
             val tag = o["tag_name"]?.jsonPrimitive?.content ?: continue
-            if (!tag.startsWith("android-preview-v")) continue
-            val version = tag.removePrefix("android-preview-v")
-            val asset = o["assets"]?.jsonArray?.map { it.jsonObject }?.firstOrNull { it["name"]?.jsonPrimitive?.content == "geosnap-preview.apk" } ?: continue
+            val version = Regex("^android-(?:preview-)?v(\\d+\\.\\d+\\.\\d+)$").find(tag)?.groupValues?.get(1) ?: continue
+            val assets = o["assets"]?.jsonArray?.map { it.jsonObject }.orEmpty()
+            val asset = assets.firstOrNull { it["name"]?.jsonPrimitive?.content == "geosnap.apk" }
+                ?: assets.firstOrNull { it["name"]?.jsonPrimitive?.content == "geosnap-preview.apk" } ?: continue
             val url = asset["browser_download_url"]?.jsonPrimitive?.content ?: continue
             if (!trustedAsset(url, null)) continue
+            val sha = Regex("SHA-256:\\s*([A-Fa-f0-9]{64})").find(o["body"]?.jsonPrimitive?.content.orEmpty())?.groupValues?.get(1)?.lowercase()
             update.value = if (semverNewer(version, BuildConfig.VERSION_NAME)) AndroidRelease(
                 appId = BuildConfig.APPLICATION_ID, versionName = version, versionCode = 0, downloadUrl = url,
                 releaseUrl = o["html_url"]?.jsonPrimitive?.content ?: "https://github.com/NoticedXAaryan/Geosnap/releases",
+                sha256 = sha,
             ) else null
             return true
         }

@@ -1,0 +1,6 @@
+---
+// A halftone dot gradient (see scripts/dotfield.ts). Decorative only.
+interface Props { variant?: 'wave' | 'mesh'; gap?: number; class?: string }
+const { variant = 'mesh', gap, class: cls = '' } = Astro.props;
+---
+<canvas class={`dotfield ${cls}`} data-dotfield={variant} data-gap={gap} aria-hidden="true"></canvas>

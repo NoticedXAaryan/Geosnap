@@ -1,10 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
 ---
 <Base title="About — GeoSnap" description="GeoSnap is an open-source Android camera that keeps the place and time with every photo." page="about" image="/assets/photo-ridge.webp">
   <section class="page-head">
-    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <DotField variant="mesh" class="head-field" />
     <Contours rings={10} />
     <div class="wrap">
       <p class="eyebrow" data-reveal>About</p>

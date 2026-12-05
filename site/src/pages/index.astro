@@ -3,6 +3,8 @@ import Base from '../layouts/Base.astro';
 import CameraScreen from '../components/CameraScreen.astro';
 import Contours from '../components/Contours.astro';
 import Icon from '../components/Icon.astro';
+import DotField from '../components/DotField.astro';
+import Dots from '../components/Dots.astro';
 ---
 <Base
   title="GeoSnap — a camera for the places you go"
@@ -30,6 +32,12 @@ import Icon from '../components/Icon.astro';
       </div>
       <div class="hero-hint" data-hero-hint aria-hidden="true"><i></i>Scroll</div>
     </div>
+  </section>
+
+  <!-- Between the hero and the GPS lock: a ripple of dots, like a signal being searched for. -->
+  <section class="signal" aria-hidden="true">
+    <DotField variant="wave" />
+    <p class="signal-label"><i></i>Looking for a signal…</p>
   </section>
 
   <!-- GPS lock: rings converge, the pin drops, the viewfinder closes into the GeoSnap mark, the place appears. -->
@@ -62,6 +70,7 @@ import Icon from '../components/Icon.astro';
       <h2 class="kinetic" id="statement-title" data-kinetic>
         Every photo knows <span class="chip"><img src="/assets/brand/mark-ink.svg" width="20" height="20" alt="" /></span> <span class="serif">where</span> it was taken.
       </h2>
+      <Dots class="statement-dots" />
       <p class="blurline" data-blur>
         GeoSnap saves the original first, then stamps a copy with the place you're actually standing in, the GPS fix and how accurate it was, and the time with its time zone. Offline, without an account, without ads.
       </p>
@@ -110,6 +119,7 @@ import Icon from '../components/Icon.astro';
 
   <section class="explore" aria-labelledby="explore-title">
     <div class="wrap">
+      <Dots />
       <p class="eyebrow" data-reveal>Go deeper</p>
       <h2 id="explore-title" data-reveal>Built around one idea: the place is part of the photo.</h2>
       <div class="explore-grid">
@@ -144,7 +154,7 @@ import Icon from '../components/Icon.astro';
   </section>
 
   <section class="final" aria-labelledby="final-title">
-    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <DotField variant="mesh" class="final-field" />
     <div class="wrap">
       <img class="big" src="/assets/brand/wordmark-paper.svg" width="590" height="126" alt="" data-reveal />
       <h2 id="final-title" data-reveal>Your next photo knows where it was taken.</h2>

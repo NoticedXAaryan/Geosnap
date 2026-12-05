@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
 import Icon from '../components/Icon.astro';
 
 const flows = [
@@ -12,7 +13,7 @@ const flows = [
 ---
 <Base title="Privacy — GeoSnap" description="GeoSnap has no account, no ads and no analytics. Here is exactly what leaves your phone, and how to turn it off." page="privacy">
   <section class="page-head">
-    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <DotField variant="mesh" class="head-field" />
     <Contours rings={10} />
     <div class="wrap">
       <p class="eyebrow" data-reveal>Privacy</p>

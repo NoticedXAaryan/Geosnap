@@ -108,14 +108,14 @@ fun Modifier.glass(
 
 /* ---------- Brand ---------- */
 
-/** Logo: survey-yellow mark with the coral dot on an ink tile (consistent with the app, unlike v0's maroon). */
+/** Logo: the brand-field mark (pin + viewfinder corners) in ink on a signal-yellow tile, matching the app icon. */
 @Composable
 fun LogoMark(size: Dp = 28.dp, modifier: Modifier = Modifier) {
     Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(Brand.Ink).border(0.5.dp, Color(0x22FFFFFF), RoundedCornerShape(size * 0.32f)),
+        modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(Color(0xFFFFE33B)),
         contentAlignment = Alignment.Center,
     ) {
-        Image(painterResource(R.drawable.logo_mark), contentDescription = "GeoSnap logo", modifier = Modifier.size(size * 0.62f, size * 0.52f))
+        Image(painterResource(R.drawable.logo_mark), contentDescription = "GeoSnap logo", modifier = Modifier.size(size * 0.78f))
     }
 }
 
