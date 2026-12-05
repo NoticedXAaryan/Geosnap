@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://geospace.aaaryan.space/sitemap-index.xml

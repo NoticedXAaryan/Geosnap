@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base title="Help — GeoSnap" description="Install GeoSnap on Android, fix a place name, use the camera gestures, share your work, and get support." page="help">
+  <section class="page-head">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <Contours rings={10} />
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Help</p>
+      <h1 data-reveal>Set up in two minutes.</h1>
+      <p class="lede" data-reveal>Install the app, fix a place name, learn the camera — or tell us what went wrong.</p>
+    </div>
+  </section>
+
+  <section class="section" id="install" style="padding-top:0" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="install-title" data-reveal>Install GeoSnap</h2>
+        <p class="release-meta" data-release-meta data-reveal>Android 8.0+</p>
+      </div>
+      <ol class="install">
+        <li data-reveal><strong>Download</strong><p>On your Android phone, tap <a href="/download/" data-download>Download</a>. The APK is about 5 MB.</p></li>
+        <li data-reveal data-delay=".06"><strong>Open it</strong><p>Open the file from your notifications or the Files app.</p></li>
+        <li data-reveal data-delay=".12"><strong>Allow the install</strong><p>If Android asks, turn on “Install unknown apps” for your browser or Files app, then go back.</p></li>
+        <li data-reveal data-delay=".18"><strong>Start shooting</strong><p>Open GeoSnap and allow the camera. Location and microphone are optional.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-labelledby="faq-title">
+    <div class="wrap split" style="align-items:start">
+      <div><p class="eyebrow" data-reveal>Common questions</p><h2 id="faq-title" data-reveal>Using GeoSnap</h2></div>
+      <div class="faq" data-reveal>
+        <details><summary>The place name is wrong</summary><div><p>Open the photo and tap its name at the top (“Wrong place? Tap to change”). Pick from “Places nearby”, sorted by distance, or type your own name. The coordinates stay as measured.</p></div></details>
+        <details><summary>Location is missing or approximate</summary><div><p>If the camera chip says “Location is off”, tap it — GeoSnap opens Android's one-tap switch. If it says “Approximate only”, tap it and choose Precise. Outdoors with a view of the sky, fixes are usually within 5–10 m.</p></div></details>
+        <details><summary>Camera gestures</summary><div><p>Tap to focus. Drag up or down for brightness. Hold to lock focus and brightness. Swipe sideways for video. Double-tap for the selfie camera. Pinch to zoom. The camera shows these tips the first time.</p></div></details>
+        <details><summary>How do I record video?</summary><div><p>Swipe to VIDEO and tap the red button. A red frame and a “RECORDING” timer show while it records. Tap the pause button to pause, the square to finish.</p></div></details>
+        <details><summary>Share a photo, a CSV or a ZIP</summary><div><p>Open a photo and tap Share, or long-press in Photos to select several and choose Export. Check the location and notes before sending.</p></div></details>
+        <details><summary>Android says “App not installed”</summary><div><p>Free some storage and try again. If you installed GeoSnap from somewhere else, uninstall that copy first — Android won't update an app signed by someone else.</p></div></details>
+        <details><summary>Play Protect warns me</summary><div><p>GeoSnap is installed from outside the Play Store, so Play Protect asks you to confirm. The source is public on GitHub, and each release lists its SHA-256 checksum.</p></div></details>
+        <details><summary>How do I update?</summary><div><p>GeoSnap checks for updates when it starts and shows a banner. Tap Update — it downloads, checks and opens the installer.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section light" id="support" aria-labelledby="support-title">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow" data-reveal>Support</p>
+        <h2 id="support-title" data-reveal>Found a problem? Tell us.</h2>
+        <p class="lede" data-reveal>Open a GitHub issue with your phone model, Android version and what you did. Ideas and questions go to Discussions. GeoSnap is free; testing and feedback are the best support.</p>
+        <div class="row" style="display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.6rem" data-reveal>
+          <a class="btn btn-paper" style="background:var(--ink);color:var(--paper)" href="https://github.com/NoticedXAaryan/Geosnap/issues">Report an issue ↗</a>
+          <a class="btn btn-paper" style="border:1px solid #d5d1c1" href="https://github.com/NoticedXAaryan/Geosnap/discussions">Discussions ↗</a>
+        </div>
+      </div>
+      <img src="/assets/brand/app-icon.png" width="1024" height="1024" alt="GeoSnap app icon" loading="lazy" style="width:min(70%,18rem);justify-self:center;border-radius:22%" data-reveal />
+    </div>
+  </section>
+</Base>

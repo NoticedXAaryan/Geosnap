@@ -1,0 +1,109 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import Stamp from '../components/Stamp.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base
+  title="Place names — GeoSnap"
+  description="How GeoSnap names the real place you're standing in — the hotel, not the road outside — and how to try it in your browser."
+  page="places"
+  image="/assets/map-taj.webp"
+>
+  <section class="page-head">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <Contours rings={10} />
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow" data-reveal>Place names</p>
+        <h1 data-reveal>The hotel. Not the road outside it.</h1>
+        <p class="lede" data-reveal>Most geotag cameras print the nearest street address. GeoSnap looks for the real place inside your GPS accuracy and names that — so the photo says where you actually were.</p>
+        <div class="try" data-reveal>
+          <button class="btn btn-yellow" type="button" data-try><Icon name="pin" />Stamp where I am</button>
+          <p class="try-status" data-try-status aria-live="polite"></p>
+          <p class="try-note">Your browser asks first. Your location stays on this page; only the place lookup goes to OpenStreetMap's Photon service.</p>
+        </div>
+      </div>
+      <figure class="viewfinder" data-demo data-reveal>
+        <img src="/assets/photo-meadow.webp" width="1120" height="1399" alt="Windblown orange wildflowers on a coastal bluff above the sea" />
+        <span class="corner c1"></span><span class="corner c2"></span>
+        <span class="gps"><i></i><span data-gps>GPS ±5 m</span></span>
+        <span class="sample" data-sample>Sample</span>
+        <Stamp map="/assets/map-bigsur.webp" title="Garrapata State Park, Big Sur" coords="Lat 36.467700° Long -121.922000°" time="Dec 5, 2026, 05:12 PM GMT -08:00" weather={{ wind: '14 km/h', humidity: '71%', temp: '16°C' }} />
+      </figure>
+    </div>
+  </section>
+
+  <section class="section light" aria-labelledby="taj-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Same GPS fix, two stamps</p>
+        <h2 id="taj-title" data-reveal>Standing in the Taj Mahal Palace.</h2>
+        <p class="lede" data-reveal>A phone outdoors in Colaba, Mumbai, with a 12 m fix. Here is what a typical geotag camera prints, and what GeoSnap prints.</p>
+      </div>
+      <div class="compare">
+        <figure data-reveal>
+          <div class="shot">
+            <img src="/assets/map-taj.webp" width="360" height="360" alt="Street map of Colaba around the Taj Mahal Palace hotel" />
+            <span class="fix" aria-hidden="true"></span>
+            <Stamp title="Apollo Bunder Road, Colaba, Mumbai City District, Maharashtra, 400001, India" coords="Lat 18.921700° Long 72.833300°" time="Dec 5, 2026, 07:42 PM GMT +05:30" />
+          </div>
+          <figcaption><span class="tag tag-bad">Typical</span> The nearest road, plus a postal address too long to read.</figcaption>
+        </figure>
+        <figure data-reveal data-delay=".1">
+          <div class="shot">
+            <img src="/assets/map-taj.webp" width="360" height="360" alt="" />
+            <span class="fix" aria-hidden="true"></span>
+            <Stamp title="Taj Mahal Palace, Prem J. Ramchandani Road, Mumbai 400001" coords="Lat 18.921700° Long 72.833300°" time="Dec 5, 2026, 07:42 PM GMT +05:30" />
+          </div>
+          <figcaption><span class="tag tag-good">GeoSnap</span> The hotel you're in, 9 m from the fix — with the street and PIN.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="rules-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>How the name is chosen</p>
+        <h2 id="rules-title" data-reveal>Three rules, applied to every photo.</h2>
+      </div>
+      <div class="rules">
+        <article class="rule" data-reveal><span class="n">Inside the circle</span><h3>Only places your GPS can vouch for.</h3><p>The phone reports a point and how accurate it is. GeoSnap only considers places inside that circle, plus a small margin.</p></article>
+        <article class="rule" data-reveal data-delay=".08"><span class="n">Real places only</span><h3>Roads and districts are never names.</h3><p>A street, a signboard or a ward is an address, not where you are. Those fill in the address line instead.</p></article>
+        <article class="rule" data-reveal data-delay=".16"><span class="n">Big places count</span><h3>A hotel's pin is its centre.</h3><p>Large venues — hotels, hospitals, campuses, parks — get extra reach, so the shop in the lobby doesn't win over the building you're in.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="fix-title" style="padding-top:0">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow" data-reveal>When it guesses wrong</p>
+        <h2 id="fix-title" data-reveal>Tap the name. Pick the right place.</h2>
+        <p class="lede" data-reveal>Every photo shows “Wrong place? Tap to change”. You get the places around the shutter point with their distance, or you can type your own name. The measured coordinates never change — only the name does.</p>
+        <p class="muted" data-reveal>Coming in the next update: mark “I'm inside this” for a building, and keep the district and PIN code when you choose a nearby place.</p>
+      </div>
+      <div style="display:grid;place-items:center" data-reveal>
+        <div class="phone"><div class="phone-screen"><img src="/assets/app-nearby.webp" width="600" height="1333" alt="GeoSnap's place picker listing Taj Mahal Palace 9 m away, then nearby shops, with options for coordinates only or hiding the location" loading="lazy" /></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <div class="wrap">
+      <h2 data-reveal>Name your next photo properly.</h2>
+      <div class="row" data-reveal>
+        <a class="btn btn-yellow" href="/download/" data-download><Icon name="download" /><span data-download-label>Download for Android</span></a>
+        <a class="btn btn-glass" href="/features/">See all features</a>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { initStampDemo } from '../scripts/stamp-demo';
+    const root = document.querySelector<HTMLElement>('.page-head');
+    if (root) initStampDemo(root);
+  </script>
+</Base>

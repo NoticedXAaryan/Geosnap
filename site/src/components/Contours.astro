@@ -1,0 +1,29 @@
+---
+// Topographic contour field: concentric, slightly irregular rings that read as both
+// terrain lines and GPS accuracy circles. Generated once at build time.
+interface Props { rings?: number; class?: string }
+const { rings = 14, class: cls = '' } = Astro.props;
+const paths: string[] = [];
+for (let r = 0; r < rings; r++) {
+  const base = 40 + r * 34;
+  const pts: string[] = [];
+  const n = 72;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const wobble = Math.sin(a * 3 + r * 0.7) * (4 + r * 1.1) + Math.cos(a * 5 - r * 0.4) * (2 + r * 0.6);
+    const rad = base + wobble;
+    pts.push(`${(500 + Math.cos(a) * rad).toFixed(1)},${(500 + Math.sin(a) * rad * 0.92).toFixed(1)}`);
+  }
+  paths.push(`M${pts.join('L')}Z`);
+}
+---
+<svg class={`contours ${cls}`} viewBox="0 0 1000 1000" aria-hidden="true">
+  <defs>
+    <radialGradient id="cgrad" gradientUnits="userSpaceOnUse" cx="500" cy="500" r="520">
+      <stop offset="0%" stop-color="#ffe33b" stop-opacity=".95" />
+      <stop offset="45%" stop-color="#f1a180" stop-opacity=".55" />
+      <stop offset="100%" stop-color="#fffdf4" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  {paths.map((d, i) => <path d={d} stroke="url(#cgrad)" stroke-width={i % 4 === 0 ? 1.6 : 0.9} data-ring={i} />)}
+</svg>

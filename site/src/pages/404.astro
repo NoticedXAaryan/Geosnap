@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+---
+<Base title="Page not found — GeoSnap" description="This page doesn't exist." page="404">
+  <section class="page-head" style="min-height:100svh;display:grid;place-items:center;text-align:center">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <Contours rings={12} />
+    <div class="wrap">
+      <p class="eyebrow">404 · No fix</p>
+      <h1>We couldn't place this page.</h1>
+      <p class="lede" style="margin-inline:auto">The link may be old. Everything is still a tap away.</p>
+      <div style="display:flex;justify-content:center;gap:.8rem;margin-top:2rem"><a class="btn btn-yellow" href="/">Go home</a><a class="btn btn-glass" href="/help/">Help</a></div>
+    </div>
+  </section>
+</Base>

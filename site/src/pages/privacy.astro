@@ -1,0 +1,81 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base
+  title="Privacy — GeoSnap"
+  description="GeoSnap has no account, no ads and no analytics. Here is exactly what leaves your phone, to whom, and how to turn it off."
+  page="privacy"
+  image="/assets/photo-meadow.webp"
+>
+  <section class="page-head">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <Contours rings={10} />
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Privacy</p>
+      <h1 data-reveal>Nothing leaves your phone until you share it.</h1>
+      <p class="lede" data-reveal>GeoSnap has no account, no ads and no analytics. Photos, places and notes live on your phone. The few online lookups it makes are listed below — and you can switch them off.</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-labelledby="promises-title">
+    <div class="wrap">
+      <h2 id="promises-title" class="sr-only">Our promises</h2>
+      <div class="promises">
+        <article class="promise" data-reveal><Icon name="lock" class="hl" /><h3>No account, no tracking</h3><p>There is no sign-in, no advertising SDK, no analytics and no crash reporter in the app.</p></article>
+        <article class="promise" data-reveal data-delay=".06"><Icon name="file" class="hl" /><h3>Originals stay untouched</h3><p>The camera file is saved as shot. The stamp goes on a separate copy, so you always have the clean original.</p></article>
+        <article class="promise" data-reveal data-delay=".12"><Icon name="eye" class="hl" /><h3>You decide what a photo reveals</h3><p>Per photo: show the place, show only coordinates, or hide the location from the stamp, the map and exports.</p></article>
+        <article class="promise" data-reveal data-delay=".18"><Icon name="offline" class="hl" /><h3>Works fully offline</h3><p>Turn off online lookup in Settings and GeoSnap never contacts a place or weather service. GPS and time still work.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section light" aria-labelledby="flows-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Every connection, listed</p>
+        <h2 id="flows-title" data-reveal>What leaves the phone, and why.</h2>
+        <p class="lede" data-reveal>These services see your phone's IP address, like any website you visit. None of them receive your photos.</p>
+      </div>
+      <div class="table-wrap" data-reveal>
+        <table class="datatable">
+          <thead><tr><th scope="col">What</th><th scope="col">Sent to</th><th scope="col">What they receive</th><th scope="col">Turn off</th></tr></thead>
+          <tbody>
+            <tr><td>Place name</td><td>OpenStreetMap (Nominatim, Photon)</td><td>The photo's coordinates</td><td>Settings → Online lookup</td></tr>
+            <tr><td>Venue name (optional)</td><td>Google Places — only in builds configured with a Google key</td><td>The photo's coordinates and accuracy</td><td>Settings → Online lookup</td></tr>
+            <tr><td>Weather on the stamp</td><td>Open-Meteo</td><td>The photo's coordinates</td><td>Settings → Stamp → Show weather, or Online lookup</td></tr>
+            <tr><td>Maps</td><td>OpenStreetMap / OpenTopoMap tile servers</td><td>The map area you look at</td><td>Don't open maps, or go offline</td></tr>
+            <tr><td>Update check</td><td>GitHub</td><td>A request for the latest version number</td><td>—</td></tr>
+            <tr><td>Sharing</td><td>The app you choose</td><td>Only the files you pick, after you review them</td><td>Your choice, every time</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="site-title">
+    <div class="wrap split" style="align-items:start">
+      <div>
+        <p class="eyebrow" data-reveal>This website</p>
+        <h2 id="site-title" data-reveal>No cookies, no trackers.</h2>
+      </div>
+      <div class="faq" data-reveal>
+        <details open><summary>What does this site load?</summary><div><p>Fonts and images are served from this site. To show the latest version it asks GitHub for the release list.</p></div></details>
+        <details><summary>What happens when I press “Stamp where I am”?</summary><div><p>Your browser asks for permission. If you allow it, the coordinates stay on the page; only a place lookup goes to Photon (OpenStreetMap), and map tiles load from OpenStreetMap. Nothing is stored.</p></div></details>
+        <details><summary>Who runs GeoSnap?</summary><div><p>GeoSnap is an open-source project. The code is public on <a href="https://github.com/NoticedXAaryan/Geosnap">GitHub</a>; questions go to its issue tracker.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="band-photo" aria-labelledby="privacy-band">
+    <img src="/assets/photo-meadow.webp" width="1120" height="1399" alt="Windblown wildflowers on a coastal bluff above a pale sea" loading="lazy" data-parallax />
+    <img class="mark" src="/assets/brand/mark-paper.svg" width="256" height="256" alt="" />
+    <div class="wrap">
+      <h2 id="privacy-band" data-reveal>Your places are yours.</h2>
+      <div class="row" style="display:flex;gap:.8rem;margin-top:1.6rem" data-reveal>
+        <a class="btn btn-yellow" href="/download/" data-download><Icon name="download" /><span data-download-label>Download for Android</span></a>
+      </div>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,103 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import Icon from '../components/Icon.astro';
+import Stamp from '../components/Stamp.astro';
+---
+<Base
+  title="Features — GeoSnap"
+  description="Real camera controls, clear video recording, landscape stamps, your own logo, trips and maps, and work exports with checksums."
+  page="features"
+  image="/assets/photo-ridge.webp"
+>
+  <section class="page-head">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <Contours rings={10} />
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Features</p>
+      <h1 data-reveal>A real camera, with a field notebook built in.</h1>
+      <p class="lede" data-reveal>Everything GeoSnap does is in service of one thing: the photo, the place and the time, kept together and easy to hand over.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="camera-title" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>Camera</p>
+        <h2 id="camera-title" data-reveal>The gestures you already know.</h2>
+      </div>
+      <div class="tiles">
+        <article class="tile w4 yellow" data-reveal>
+          <div class="ico"><Icon name="camera" /></div>
+          <h3>Fast, and feels like a camera</h3>
+          <p>The shutter is free again the moment the frame is captured. Zoom buttons follow your phone's real lenses, so 0.5× and 3× switch cameras instead of cropping.</p>
+          <div class="chips"><span>Tap · focus</span><span>Drag up/down · brightness</span><span>Hold · lock focus</span><span>Swipe · photo/video</span><span>Double-tap · selfie</span><span>Pinch · zoom</span></div>
+        </article>
+        <article class="tile" data-reveal data-delay=".08">
+          <div class="ico"><Icon name="target" /></div>
+          <h3>Honest GPS</h3>
+          <p>Every photo keeps how accurate its fix was. If location is off, one tap turns it on; if only approximate location is allowed, one tap asks for precise.</p>
+        </article>
+        <article class="tile w3" data-reveal>
+          <div class="ico"><Icon name="rec" /></div>
+          <h3>You can see it's recording</h3>
+          <p>A pulsing red frame, a big “RECORDING” timer and plain words under the button. Pause and resume. Steady 30 fps.</p>
+          <div class="rec-demo"><img src="/assets/photo-ridge.webp" width="1250" height="1250" alt="" loading="lazy" /><span class="banner"><i></i>RECORDING 00:12</span></div>
+        </article>
+        <article class="tile w3" data-reveal data-delay=".08">
+          <div class="ico"><Icon name="rotate" /></div>
+          <h3>Landscape or portrait</h3>
+          <p>Turn the phone for a group photo. The stamp moves to the bottom edge in the preview and on the saved photo, and stays compact in the corner.</p>
+          <div class="shot" style="margin-top:1.4rem;aspect-ratio:4/3">
+            <img src="/assets/photo-ridge.webp" width="1250" height="1250" alt="Two hikers on a volcanic plateau, shot in landscape with a GeoSnap stamp" loading="lazy" />
+            <span class="sample">Sample</span>
+            <div style="position:absolute;left:0;bottom:0;width:62%;height:100%"><Stamp map="/assets/map-haleakala.webp" title="Haleakalā Crater, Maui" coords="Lat 20.715000° Long -156.245000°" time="Dec 5, 2026, 04:20 PM GMT -10:00" /></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section light" aria-labelledby="stamp-title">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow" data-reveal>Your stamp</p>
+        <h2 id="stamp-title" data-reveal>Show what matters. Hide what doesn't.</h2>
+        <p class="lede" data-reveal>Six stamp styles, from a full map card to a single line. Switch the address, mini map, coordinates, time, temperature, sky, wind and humidity on or off — and add your own logo for every photo your team takes.</p>
+      </div>
+      <figure class="viewfinder" data-reveal style="aspect-ratio:4/5">
+        <img src="/assets/photo-meadow.webp" width="1120" height="1399" alt="Coastal wildflower meadow with a GeoSnap map-card stamp" loading="lazy" />
+        <span class="sample">Sample</span>
+        <Stamp map="/assets/map-bigsur.webp" title="Garrapata State Park, Big Sur" coords="Lat 36.467700° Long -121.922000°" time="Dec 5, 2026, 05:12 PM GMT -08:00" weather={{ wind: '14 km/h', humidity: '71%', temp: '16°C' }} />
+      </figure>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="organise-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>After the shot</p>
+        <h2 id="organise-title" data-reveal>Find it, file it, hand it over.</h2>
+      </div>
+      <div class="tiles">
+        <article class="tile" data-reveal><div class="ico"><Icon name="layers" /></div><h3>Trips</h3><p>File new photos under a trip from the camera itself. Move a batch later with a long-press.</p></article>
+        <article class="tile" data-reveal data-delay=".06"><div class="ico"><Icon name="pin" /></div><h3>Places map</h3><p>Every photo is a pin with its thumbnail. Zoom buttons, smooth tiles, and nearby shots group into one pin.</p></article>
+        <article class="tile" data-reveal data-delay=".12"><div class="ico"><Icon name="stamp" /></div><h3>Photo layouts</h3><p>Postcard, field record, photo strip, before-and-after and contact sheet, ready to share.</p></article>
+        <article class="tile w3" data-reveal><div class="ico"><Icon name="zip" /></div><h3>Work exports that hold up</h3><p>CSV for spreadsheets. ZIP with the original files, a JSON manifest and a SHA-256 checksum for each — ready for a client or an audit.</p></article>
+        <article class="tile w3" data-reveal data-delay=".08"><div class="ico"><Icon name="update" /></div><h3>Updates inside the app</h3><p>When a new version is out, a banner offers it. One tap downloads it, checks it and opens Android's installer.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <div class="wrap">
+      <h2 data-reveal>All of it, free.</h2>
+      <p class="lede" data-reveal>No ads, no account, no subscription.</p>
+      <div class="row" data-reveal>
+        <a class="btn btn-yellow" href="/download/" data-download><Icon name="download" /><span data-download-label>Download for Android</span></a>
+        <a class="btn btn-glass" href="/privacy/">How your data is handled</a>
+      </div>
+    </div>
+  </section>
+</Base>
