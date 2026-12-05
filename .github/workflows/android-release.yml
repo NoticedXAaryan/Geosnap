@@ -1,24 +1,31 @@
 name: Android release
-# One workflow, two channels:
-#   preview → GitHub pre-release "android-preview-vX.Y.Z", installs as "GeoSnap Preview". Testers get it
-#             through the in-app update banner. Use this first.
-#   stable  → GitHub release "android-vX.Y.Z", installs as "GeoSnap". Run it after the preview is tested.
-# Both publish the APK, an update feed and the SHA-256, then redeploy the website so the Downloads page,
-# the download buttons and llms.txt show the new version.
+# One app, two steps:
+#   test    → GitHub pre-release "android-test-vX.Y.Z". Installed apps never pick it up; testers install it
+#             from the Downloads page (marked "Test build"). Use this first.
+#   release → GitHub release "android-preview-vX.Y.Z", titled "GeoSnap X.Y.Z", marked latest. Every
+#             installed app offers it as an update. With "promote_test", it ships the exact APK that was
+#             tested instead of rebuilding.
+# The "android-preview-v" tag prefix and the geosnap-preview.apk asset name stay because apps up to 1.1.0
+# only look for those. Users never see the word: the app is called GeoSnap.
+# Both steps redeploy the website so the Downloads page, download buttons and llms.txt stay current.
 on:
   workflow_dispatch:
     inputs:
       channel:
-        description: preview (testers) or stable (everyone)
+        description: test (testers first) or release (everyone)
         type: choice
-        options: [preview, stable]
-        default: preview
+        options: [test, release]
+        default: test
       version_name:
         description: Version name, for example 1.2.0
         required: true
       version_code:
-        description: Version code, higher than every earlier release
-        required: true
+        description: Version code, higher than every earlier release (ignored when promoting a test build)
+        required: false
+      promote_test:
+        description: "Release only: ship the APK from android-test-v<version> unchanged"
+        type: boolean
+        default: true
       highlights:
         description: "What's new, separated by ; (shown in release notes and on the website)"
         required: false
@@ -41,6 +48,7 @@ jobs:
       VERSION_CODE: ${{ inputs.version_code }}
       HIGHLIGHTS: ${{ inputs.highlights }}
       GH_TOKEN: ${{ github.token }}
+      EXPECTED_CERT: ${{ vars.GEOSNAP_CERT_SHA256 || vars.GEOSNAP_PREVIEW_CERT_SHA256 }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -48,6 +56,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
 
       - name: Check inputs
         shell: bash
@@ -55,88 +64,109 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Release from main only"; exit 1; }
           [[ "$VERSION_NAME" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Version name must look like 1.2.0"; exit 1; }
-          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]] || { echo "::error::Version code must be a positive number"; exit 1; }
-          if [[ "$CHANNEL" == preview ]]; then tag="android-preview-v$VERSION_NAME"; else tag="android-v$VERSION_NAME"; fi
+          test_tag="android-test-v$VERSION_NAME"
+          if [[ "$CHANNEL" == test ]]; then tag="$test_tag"; else tag="android-preview-v$VERSION_NAME"; fi
           if gh release view "$tag" >/dev/null 2>&1; then echo "::error::$tag already exists"; exit 1; fi
-          # Version codes must rise across both channels so every install can update.
-          highest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].body // ""' | grep -oE 'APK version code: [0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1 || true)
-          highest=${highest:-10}
-          (( VERSION_CODE > highest )) || { echo "::error::Version code must be greater than $highest"; exit 1; }
-          echo "TAG=$tag" >> "$GITHUB_ENV"
+          promote=false
+          if [[ "$CHANNEL" == release && "${{ inputs.promote_test }}" == true ]]; then
+            gh release view "$test_tag" >/dev/null 2>&1 || { echo "::error::No test build $test_tag to promote. Run the test channel first, or untick promote_test."; exit 1; }
+            promote=true
+          else
+            [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]] || { echo "::error::Version code must be a positive number"; exit 1; }
+            # Version codes must rise across every release so each install can update.
+            highest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].body // ""' | grep -oE 'APK version code: [0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1 || true)
+            highest=${highest:-10}
+            (( VERSION_CODE > highest )) || { echo "::error::Version code must be greater than $highest"; exit 1; }
+          fi
+          { echo "TAG=$tag"; echo "TEST_TAG=$test_tag"; echo "PROMOTE=$promote"; } >> "$GITHUB_ENV"
 
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
       - name: Provision Android SDK
+        if: env.PROMOTE != 'true'
         run: sdkmanager 'platforms;android-37.2'
 
       - name: Test
+        if: env.PROMOTE != 'true'
         working-directory: v1-android
         run: bash gradlew :app:lintDebug :app:testDebugUnitTest
 
       - name: Build and sign
+        if: env.PROMOTE != 'true'
         working-directory: v1-android
         env:
           GEOSNAP_PREVIEW_KEYSTORE_B64: ${{ secrets.GEOSNAP_PREVIEW_KEYSTORE_B64 }}
-          GEOSNAP_KEYSTORE_B64: ${{ secrets.GEOSNAP_KEYSTORE_B64 }}
-          GEOSNAP_STORE_PASSWORD: ${{ secrets.GEOSNAP_STORE_PASSWORD }}
-          GEOSNAP_KEY_ALIAS: ${{ secrets.GEOSNAP_KEY_ALIAS }}
-          GEOSNAP_KEY_PASSWORD: ${{ secrets.GEOSNAP_KEY_PASSWORD }}
-          GEOSNAP_SUPPORT_UPI: ${{ secrets.GEOSNAP_SUPPORT_UPI }}
           GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
-          EXPECTED_CERT: ${{ inputs.channel == 'preview' && vars.GEOSNAP_PREVIEW_CERT_SHA256 || vars.GEOSNAP_RELEASE_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          if [[ "$CHANNEL" == preview ]]; then
-            : "${GEOSNAP_PREVIEW_KEYSTORE_B64:?Add the preview signing keystore as GEOSNAP_PREVIEW_KEYSTORE_B64 (see docs/PUBLISH-ANDROID.md)}"
-            export GEOSNAP_PREVIEW_KEYSTORE="$RUNNER_TEMP/preview.keystore"
-            printf '%s' "$GEOSNAP_PREVIEW_KEYSTORE_B64" | base64 --decode > "$GEOSNAP_PREVIEW_KEYSTORE"
-            flags="-PgeosnapPreview=true"; apk=geosnap-preview.apk
-          else
-            : "${GEOSNAP_KEYSTORE_B64:?Add the release keystore as GEOSNAP_KEYSTORE_B64 (see docs/PUBLISH-ANDROID.md)}"
-            : "${GEOSNAP_STORE_PASSWORD:?Add GEOSNAP_STORE_PASSWORD}"; : "${GEOSNAP_KEY_ALIAS:?Add GEOSNAP_KEY_ALIAS}"; : "${GEOSNAP_KEY_PASSWORD:?Add GEOSNAP_KEY_PASSWORD}"
-            export GEOSNAP_KEYSTORE="$RUNNER_TEMP/release.jks"
-            printf '%s' "$GEOSNAP_KEYSTORE_B64" | base64 --decode > "$GEOSNAP_KEYSTORE"
-            flags=""; apk=geosnap.apk
-          fi
-          trap 'rm -f "$RUNNER_TEMP/preview.keystore" "$RUNNER_TEMP/release.jks"' EXIT
-          bash gradlew :app:assembleRelease $flags "-PgeosnapVersionName=$VERSION_NAME" "-PgeosnapVersionCode=$VERSION_CODE"
+          : "${GEOSNAP_PREVIEW_KEYSTORE_B64:?Add the signing keystore as GEOSNAP_PREVIEW_KEYSTORE_B64 (see docs/PUBLISH-ANDROID.md)}"
+          export GEOSNAP_PREVIEW_KEYSTORE="$RUNNER_TEMP/geosnap.keystore"
+          trap 'rm -f "$GEOSNAP_PREVIEW_KEYSTORE"' EXIT
+          printf '%s' "$GEOSNAP_PREVIEW_KEYSTORE_B64" | base64 --decode > "$GEOSNAP_PREVIEW_KEYSTORE"
+          bash gradlew :app:assembleRelease -PgeosnapPreview=true "-PgeosnapVersionName=$VERSION_NAME" "-PgeosnapVersionCode=$VERSION_CODE"
           mkdir -p "$RUNNER_TEMP/out"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/$apk"
-          signer="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
-          "$signer" verify "$RUNNER_TEMP/out/$apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/geosnap.apk"
+
+      - name: Fetch the tested APK
+        if: env.PROMOTE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          gh release download "$TEST_TAG" --repo "$GITHUB_REPOSITORY" --pattern geosnap.apk --dir "$RUNNER_TEMP/out"
+          echo "SOURCE=$(gh release view "$TEST_TAG" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)" >> "$GITHUB_ENV"
+
+      - name: Check the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/out/geosnap.apk"
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          "$tools/apksigner" verify "$apk"
           # Signature continuity: a different certificate would stop existing installs from updating.
-          cert=$("$signer" verify --print-certs "$RUNNER_TEMP/out/$apk" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          cert=$("$tools/apksigner" verify --print-certs "$apk" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
           echo "Certificate SHA-256: $cert"
           if [[ -n "$EXPECTED_CERT" && "${cert,,}" != "${EXPECTED_CERT,,}" ]]; then echo "::error::Signing certificate changed ($cert). Existing installs could not update."; exit 1; fi
-          echo "APK=$apk" >> "$GITHUB_ENV"
+          badging=$("$tools/aapt2" dump badging "$apk" | head -1)
+          echo "$badging"
+          [[ "$badging" == *"name='com.geosnap.app.preview'"* ]] || { echo "::error::Unexpected package. Installed apps could not update."; exit 1; }
+          [[ "$badging" == *"versionName='$VERSION_NAME'"* ]] || { echo "::error::APK is not version $VERSION_NAME"; exit 1; }
+          code=$(sed -E "s/.*versionCode='([0-9]+)'.*/\1/" <<< "$badging")
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
 
       - name: Publish GitHub release
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/out"
-          sha=$(sha256sum "$APK" | cut -d ' ' -f 1)
-          if [[ "$CHANNEL" == preview ]]; then app_id=com.geosnap.app.preview; title="GeoSnap Android Preview $VERSION_NAME"; else app_id=com.geosnap.app; title="GeoSnap $VERSION_NAME"; fi
+          cp geosnap.apk geosnap-preview.apk  # same file; apps up to 1.1.0 download this name
+          sha=$(sha256sum geosnap.apk | cut -d ' ' -f 1)
           base="https://github.com/$GITHUB_REPOSITORY/releases"
-          jq -n --arg id "$app_id" --arg name "$VERSION_NAME" --argjson code "$VERSION_CODE" --arg sha "$sha" --arg ch "$CHANNEL" \
-            --arg release "$base/tag/$TAG" --arg apk "$base/download/$TAG/$APK" \
-            '{appId:$id,channel:$ch,versionName:$name,versionCode:$code,sha256:$sha,releaseUrl:$release,downloadUrl:$apk}' > geosnap-update.json
+          jq -n --arg name "$VERSION_NAME" --argjson code "$VERSION_CODE" --arg sha "$sha" --arg ch "$CHANNEL" \
+            --arg release "$base/tag/$TAG" --arg apk "$base/download/$TAG/geosnap.apk" \
+            '{appId:"com.geosnap.app.preview",channel:$ch,versionName:$name,versionCode:$code,sha256:$sha,releaseUrl:$release,downloadUrl:$apk}' > geosnap-update.json
           {
             if [[ -n "$HIGHLIGHTS" ]]; then echo "### What's new"; echo; IFS=';' read -ra items <<< "$HIGHLIGHTS"; for i in "${items[@]}"; do t="$(echo "$i" | xargs)"; [[ -n "$t" ]] && echo "- $t"; done; echo; fi
-            if [[ "$CHANNEL" == preview ]]; then echo "Preview build for testing. Installs as **GeoSnap Preview** next to the stable app, and updates itself from inside the app."; else echo "Installs as **GeoSnap**. Existing installs update from inside the app."; fi
+            if [[ "$CHANNEL" == test ]]; then
+              echo "Test build. Installed apps don't update to it automatically; install it from the Downloads page to try it early."
+            else
+              echo "Installed apps offer this update. To install by hand, download and open \`geosnap.apk\`; keep the current app installed so your photos stay."
+            fi
             echo
             echo "Android 8.0 or later. Download: https://geospace.aaaryan.space/downloads/"
             echo
             echo "APK version code: $VERSION_CODE"
             echo
-            echo "Source: $GITHUB_SHA"
+            echo "Source: ${SOURCE:-$GITHUB_SHA}"
             echo
             echo "SHA-256: ${sha^^}"
           } > notes.md
-          args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md)
-          if [[ "$CHANNEL" == preview ]]; then args+=(--prerelease); else args+=(--latest); fi
-          gh release create "$TAG" "$APK" geosnap-update.json "${args[@]}"
+          args=(--repo "$GITHUB_REPOSITORY" --target "${SOURCE:-$GITHUB_SHA}" --notes-file notes.md)
+          if [[ "$CHANNEL" == test ]]; then
+            gh release create "$TAG" geosnap.apk geosnap-update.json "${args[@]}" --title "GeoSnap $VERSION_NAME (test)" --prerelease
+          else
+            gh release create "$TAG" geosnap.apk geosnap-preview.apk geosnap-update.json "${args[@]}" --title "GeoSnap $VERSION_NAME" --latest
+          fi
 
       - name: Update the website
         run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main

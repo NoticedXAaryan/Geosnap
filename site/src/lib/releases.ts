@@ -23,8 +23,9 @@ interface GhRelease {
 }
 
 function parse(r: GhRelease): Release | null {
-  if (!/^android-(preview-)?v\d/.test(r.tag_name)) return null;
-  const version = r.tag_name.replace(/^android-(preview-)?v/, '');
+  // android-preview-vX = release (prefix kept for apps up to 1.1.0), android-test-vX = test build.
+  if (!/^android-(preview-|test-)?v\d/.test(r.tag_name)) return null;
+  const version = r.tag_name.replace(/^android-(preview-|test-)?v/, '');
   const apk = r.assets.find((a) => a.name === 'geosnap.apk') ?? r.assets.find((a) => a.name.endsWith('.apk'));
   const body = r.body ?? '';
   const sha256 = body.match(/SHA-256:\s*([A-Fa-f0-9]{64})/)?.[1]?.toLowerCase();
@@ -48,7 +49,10 @@ export function getReleases(): Promise<Release[]> {
       if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=50`, { headers });
       if (!res.ok) { console.warn(`[releases] GitHub API ${res.status}; building without release data. Set GITHUB_TOKEN.`); return []; }
-      return ((await res.json()) as GhRelease[]).filter((r) => !r.draft).map(parse).filter((r): r is Release => r !== null);
+      const all = ((await res.json()) as GhRelease[]).filter((r) => !r.draft).map(parse).filter((r): r is Release => r !== null);
+      // Once a version is released, its test build is no longer worth listing.
+      const released = new Set(all.filter((r) => r.channel === 'release').map((r) => r.version));
+      return all.filter((r) => r.channel === 'release' || !released.has(r.version));
     } catch {
       return [];
     }
@@ -59,7 +63,7 @@ export function getReleases(): Promise<Release[]> {
 /** Newest published (non-test) release. */
 export async function getLatest(): Promise<Release | undefined> {
   const all = await getReleases();
-  return all.find((r) => r.channel === 'release' && r.apk) ?? all.find((r) => r.apk);
+  return all.find((r) => r.channel === 'release' && r.apk);
 }
 
 export const formatSize = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
