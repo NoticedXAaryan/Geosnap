@@ -95,6 +95,7 @@ jobs:
         env:
           GEOSNAP_PREVIEW_KEYSTORE_B64: ${{ secrets.GEOSNAP_PREVIEW_KEYSTORE_B64 }}
           GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+          GEOSNAP_SUPPORT_URL: ${{ vars.GEOSNAP_SUPPORT_URL }}
         shell: bash
         run: |
           set -euo pipefail

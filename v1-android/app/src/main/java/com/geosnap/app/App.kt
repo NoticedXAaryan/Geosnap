@@ -121,6 +121,10 @@ private fun AppNavHost(nav: NavHostController, start: String) {
             popExitTransition = { fadeOut(tween(Motion.COMPONENT)) },
         ) { entry -> ViewerScreen(nav, entry.arguments?.getString("id").orEmpty()) }
         composable(Routes.SETTINGS) { SettingsScreen(nav) }
+        composable("${Routes.SETTINGS}/{page}") { e ->
+            val page = com.geosnap.app.feature.settings.SettingsPage.of(e.arguments?.getString("page"))
+            if (page != null) com.geosnap.app.feature.settings.SettingsPageScreen(nav, page) else SettingsScreen(nav)
+        }
         composable(Routes.SUPPORT) { SupportScreen(nav) }
         composable(
             Routes.CALENDAR,

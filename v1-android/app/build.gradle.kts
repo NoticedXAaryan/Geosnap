@@ -36,7 +36,8 @@ android {
         val mapsKey = System.getenv("GOOGLE_MAPS_ANDROID_API_KEY")?.trim().orEmpty().ifBlank { local.getProperty("maps.apiKey", "").trim() }
         manifestPlaceholders["mapsApiKey"] = mapsKey
         buildConfigField("String", "MAPS_API_KEY", JsonOutput.toJson(mapsKey))
-        buildConfigField("String", "SUPPORT_UPI", JsonOutput.toJson(if (previewBuild) "" else System.getenv("GEOSNAP_SUPPORT_UPI") ?: local.getProperty("support.upi", "")))
+        // Support goes through a hosted payment page (e.g. Razorpay Payment Page), so no UPI ID ships inside the app.
+        buildConfigField("String", "SUPPORT_URL", JsonOutput.toJson(System.getenv("GEOSNAP_SUPPORT_URL") ?: local.getProperty("support.url", "")))
     }
 
     signingConfigs {

@@ -62,7 +62,7 @@ fun HomeScreen(nav: NavHostController, dayFilter: String?, placeFilter: String?)
             androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
                 if (page == 0) PhotosScreen(nav, dayFilter, placeFilter) else PlacesScreen(nav)
             }
-            UpdateBanner(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
+            UpdateDialog()
             GeoTabBar(
                 position = pager.currentPage + pager.currentPageOffsetFraction,
                 onTab = { t -> scope.launch { pager.animateScrollToPage(if (t == HomeTab.Photos) 0 else 1) } },

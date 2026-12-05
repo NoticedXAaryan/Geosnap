@@ -35,6 +35,7 @@ Add these in **GitHub → Settings → Secrets and variables → Actions**. Secr
 | `CLOUDFLARE_API_TOKEN` | Repository secret | Cloudflare API token from the "Edit Cloudflare Workers" template, limited to this account and the `aaaryan.space` zone. Lets CI deploy the website. |
 | `GEOSNAP_PREVIEW_KEYSTORE_B64` | `android-release` secret | Base64 of the keystore that signs GeoSnap (the release machine's `~/.android/debug.keystore`, which signed 1.0.0 to 1.1.1). Every release must keep this key, or installed apps can't update in place. Back it up offline. |
 | `GEOSNAP_CERT_SHA256` | `android-release` variable | `93426ef17f443340406a77afa0029fffee3f276becca7009dede2c963c94e3ed`. CI refuses an APK signed with any other key. (`GEOSNAP_PREVIEW_CERT_SHA256` also works.) |
+| `GEOSNAP_SUPPORT_URL` | `android-release` variable | Optional. A hosted payment page (for example a Razorpay Payment Page) opened by Settings → Support GeoSnap. The app never contains a UPI ID; without this, it shows only the free ways to help. |
 | `GOOGLE_MAPS_ANDROID_API_KEY` | `android-release` secret | Optional. See below. |
 
 ## Google Maps and venue names (optional, recommended)

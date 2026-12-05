@@ -77,29 +77,8 @@ object Share {
         }
     }
 
-    /**
-     * UPI support. The receiver address comes from the build (local.properties → BuildConfig) and is
-     * never shown as text in the app; the UPI app shows it on its own confirm screen, as UPI requires.
-     */
-    fun supportUpi(context: Context, amountInr: Int?): Boolean {
-        val vpa = BuildConfig.SUPPORT_UPI.trim()
-        if (vpa.isBlank()) return false
-        val uri = Uri.Builder().scheme("upi").authority("pay")
-            .appendQueryParameter("pa", vpa)
-            .appendQueryParameter("pn", "GeoSnap")
-            .appendQueryParameter("tn", "Support GeoSnap")
-            .appendQueryParameter("cu", "INR")
-            .apply { if (amountInr != null) appendQueryParameter("am", "$amountInr.00") }
-            .build()
-        val payment = Intent(Intent.ACTION_VIEW, uri)
-        if (payment.resolveActivity(context.packageManager) == null) return false
-        return try {
-            context.startActivity(Intent.createChooser(payment, "Pay with"))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        }
-    }
+    /** Support page (a hosted payment page). The receiving account is never in the app. */
+    fun openSupport(context: Context) { if (supportAvailable) openUrl(context, BuildConfig.SUPPORT_URL.trim()) }
 
-    val supportAvailable: Boolean get() = BuildConfig.SUPPORT_UPI.trim().matches(Regex("[A-Za-z0-9._+-]+@[A-Za-z0-9._-]+"))
+    val supportAvailable: Boolean get() = BuildConfig.SUPPORT_URL.trim().startsWith("https://")
 }

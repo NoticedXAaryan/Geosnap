@@ -1,20 +1,16 @@
 package com.geosnap.app.core.data
 
-import android.app.DownloadManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.ContextCompat
 import com.geosnap.app.BuildConfig
 import com.geosnap.app.core.geo.Http
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -24,7 +20,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
@@ -37,6 +34,8 @@ data class AndroidRelease(
     val downloadUrl: String,
     val releaseUrl: String,
     val sha256: String? = null,
+    val notes: List<String> = emptyList(),
+    val sizeBytes: Long = 0,
 ) {
     fun isNewerFor(feed: URI, installed: Int): Boolean {
         if (appId != BuildConfig.APPLICATION_ID || versionCode <= installed) return false
@@ -64,11 +63,17 @@ internal fun semverNewer(candidate: String, installed: String): Boolean {
     return false
 }
 
+/** The update, step by step: download (with a counter) → ready → Android's installer. */
 sealed interface UpdateProgress {
     data object Idle : UpdateProgress
-    data class Downloading(val fraction: Float?) : UpdateProgress
-    data object Installing : UpdateProgress
-    data class Failed(val message: String) : UpdateProgress
+    data class Downloading(val doneBytes: Long, val totalBytes: Long) : UpdateProgress {
+        val fraction: Float? get() = if (totalBytes > 0) (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else null
+    }
+    /** Downloaded and checked; waiting for the user to tap Install. */
+    data class Ready(val versionName: String) : UpdateProgress
+    /** Android must allow GeoSnap to install apps first; Install continues once it does. */
+    data object NeedsPermission : UpdateProgress
+    data class Failed(val message: String, val browserFallback: Boolean = true) : UpdateProgress
 }
 
 class AndroidUpdates(private val http: Http) {
@@ -77,6 +82,16 @@ class AndroidUpdates(private val http: Http) {
     private val _progress = MutableStateFlow<UpdateProgress>(UpdateProgress.Idle)
     val progress = _progress.asStateFlow()
     private val lock = Mutex()
+    /** Downloads outlive the screen that started them. */
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+    private var readyFile: File? = null
+    /** Step 1: download. Safe to call again; does nothing while a download runs or one is ready. */
+    fun start(context: Context, release: AndroidRelease) {
+        val p = _progress.value
+        if (p is UpdateProgress.Downloading || (p is UpdateProgress.Ready && p.versionName == release.versionName && readyFile?.exists() == true)) return
+        clearError()
+        scope.launch { download(context.applicationContext, release) }
+    }
     private val feed = runCatching { URI(BuildConfig.UPDATE_FEED_URL) }.getOrNull()
         ?.takeIf { it.scheme == "https" && it.userInfo == null && !it.host.isNullOrEmpty() }
     private val preview = BuildConfig.APPLICATION_ID.endsWith(".preview")
@@ -111,11 +126,18 @@ class AndroidUpdates(private val http: Http) {
             val url = asset["browser_download_url"]?.jsonPrimitive?.content ?: continue
             if (!trustedAsset(url, null)) continue
             if (best != null && !semverNewer(version, best.versionName)) continue
-            val sha = Regex("SHA-256:\\s*([A-Fa-f0-9]{64})").find(o["body"]?.jsonPrimitive?.content.orEmpty())?.groupValues?.get(1)?.lowercase()
+            val body = o["body"]?.jsonPrimitive?.content.orEmpty()
+            val sha = Regex("SHA-256:\\s*([A-Fa-f0-9]{64})").find(body)?.groupValues?.get(1)?.lowercase()
+            // "What's new": the bullet points of the release notes, without markdown.
+            val notes = body.lines().map { it.trim() }.filter { it.startsWith("- ") || it.startsWith("* ") }
+                .map { it.drop(2).replace("**", "").replace("`", "").trim() }
+                // First sentence only: the pop-up is a summary, the full notes are on GitHub.
+                .map { n -> Regex("^(.+?[.!?])(\\s|$)").find(n)?.groupValues?.get(1) ?: n }
+                .filter { it.isNotEmpty() }.take(6)
             best = AndroidRelease(
                 appId = BuildConfig.APPLICATION_ID, versionName = version, versionCode = 0, downloadUrl = url,
                 releaseUrl = o["html_url"]?.jsonPrimitive?.content ?: "https://github.com/NoticedXAaryan/Geosnap/releases",
-                sha256 = sha,
+                sha256 = sha, notes = notes, sizeBytes = asset["size"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0,
             )
         }
         update.value = best?.takeIf { semverNewer(it.versionName, BuildConfig.VERSION_NAME) }
@@ -123,64 +145,86 @@ class AndroidUpdates(private val http: Http) {
     }
 
     /**
-     * Downloads the APK with the system download manager (survives the app being backgrounded),
-     * checks its SHA-256 when the feed published one, then hands it to Android's package installer.
+     * Downloads the APK inside the app (not through the system download manager, which some phones
+     * leave "pending" forever) with a byte counter, and checks its SHA-256. A download that stops
+     * moving for 30 s fails with a clear message and a browser fallback.
      */
-    suspend fun downloadAndInstall(context: Context, release: AndroidRelease) {
-        if (_progress.value is UpdateProgress.Downloading) return
-        val app = context.applicationContext
-        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
-            // Android asks once: allow GeoSnap to install updates.
-            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            _progress.value = UpdateProgress.Failed("Allow GeoSnap to install updates, then tap Update again.")
+    private suspend fun download(app: Context, release: AndroidRelease) {
+        _progress.value = UpdateProgress.Downloading(0, release.sizeBytes)
+        val dir = File(app.getExternalFilesDir(null) ?: app.filesDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val target = File(dir, "geosnap-${release.versionName}.apk")
+        val digest = withContext(Dispatchers.IO) {
+            runCatching {
+                val client = http.client.newBuilder().cache(null).readTimeout(30, TimeUnit.SECONDS).callTimeout(10, TimeUnit.MINUTES).build()
+                client.newCall(Request.Builder().url(release.downloadUrl).build()).execute().use { res ->
+                    if (!res.isSuccessful) error("HTTP ${res.code}")
+                    val total = res.body.contentLength().takeIf { it > 0 } ?: release.sizeBytes
+                    val md = MessageDigest.getInstance("SHA-256")
+                    var done = 0L
+                    var lastShown = 0L
+                    res.body.byteStream().use { input ->
+                        target.outputStream().use { out ->
+                            val buf = ByteArray(1 shl 16)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n); md.update(buf, 0, n); done += n
+                                if (done - lastShown >= 64 * 1024) { lastShown = done; _progress.value = UpdateProgress.Downloading(done, total) }
+                            }
+                        }
+                    }
+                    if (total > 0 && done != total) error("incomplete")
+                    _progress.value = UpdateProgress.Downloading(done, total)
+                    md.digest().joinToString("") { "%02x".format(it) }
+                }
+            }.getOrNull()
+        }
+        if (digest == null) {
+            target.delete()
+            _progress.value = UpdateProgress.Failed("The download stopped. Check your connection and try again, or get it in your browser.")
             return
         }
-        _progress.value = UpdateProgress.Downloading(null)
-        val dir = File(app.getExternalFilesDir(null), "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-        val target = File(dir, "geosnap-${release.versionName}.apk")
-        val dm = app.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val id = dm.enqueue(
-            DownloadManager.Request(Uri.parse(release.downloadUrl))
-                .setTitle("GeoSnap ${release.versionName}")
-                .setMimeType("application/vnd.android.package-archive")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationUri(Uri.fromFile(target)),
-        )
-        // Poll progress (DownloadManager has no progress callback).
-        var ok = false
-        while (true) {
-            val (status, done, total) = withContext(Dispatchers.IO) {
-                dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
-                    if (!c.moveToFirst()) Triple(DownloadManager.STATUS_FAILED, 0L, 0L)
-                    else Triple(
-                        c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
-                        c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
-                        c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
-                    )
-                }
-            }
-            if (status == DownloadManager.STATUS_SUCCESSFUL) { ok = true; break }
-            if (status == DownloadManager.STATUS_FAILED) break
-            _progress.value = UpdateProgress.Downloading(if (total > 0) done.toFloat() / total else null)
-            delay(400)
-        }
-        if (!ok || !target.exists()) { _progress.value = UpdateProgress.Failed("Download failed. Check your connection and try again."); return }
         val expected = release.sha256?.lowercase()
-        if (expected != null) {
-            val actual = withContext(Dispatchers.IO) {
-                val md = MessageDigest.getInstance("SHA-256")
-                target.inputStream().use { s -> val buf = ByteArray(1 shl 16); while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
-                md.digest().joinToString("") { "%02x".format(it) }
-            }
-            if (actual != expected) { target.delete(); _progress.value = UpdateProgress.Failed("The download didn't match the published checksum, so it wasn't installed."); return }
+        if (expected != null && digest != expected) {
+            target.delete()
+            _progress.value = UpdateProgress.Failed("The download didn't match the published checksum, so it wasn't installed.")
+            return
         }
-        _progress.value = UpdateProgress.Installing
-        val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", target)
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        _progress.value = UpdateProgress.Idle
+        readyFile = target
+        _progress.value = UpdateProgress.Ready(release.versionName)
+    }
+
+    /** Step 2: hand the downloaded APK to Android's installer (asking for install permission once). */
+    fun install(context: Context) {
+        val file = readyFile?.takeIf { it.exists() } ?: run { _progress.value = UpdateProgress.Failed("The download is gone. Tap Try again."); return }
+        val app = context.applicationContext
+        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
+            _progress.value = UpdateProgress.NeedsPermission
+            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return
+        }
+        val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { _progress.value = UpdateProgress.Failed("Android couldn't open the installer. Get the update in your browser instead."); return }
+        // Stays "Ready": if the person cancels Android's prompt, Install still works.
+        _progress.value = UpdateProgress.Ready(file.name.removePrefix("geosnap-").removeSuffix(".apk"))
+    }
+
+    /** Back from Android's "Install unknown apps" screen: carry on if it's now allowed. */
+    fun onResume(context: Context) {
+        if (_progress.value != UpdateProgress.NeedsPermission) return
+        if (Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()) install(context)
+        else readyFile?.let { _progress.value = UpdateProgress.Ready(it.name.removePrefix("geosnap-").removeSuffix(".apk")) }
+    }
+
+    /** Fallback: open the APK link in the browser, which downloads it with the phone's own tools. */
+    fun openInBrowser(context: Context, release: AndroidRelease) {
+        clearError()
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.downloadUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     fun clearError() { if (_progress.value is UpdateProgress.Failed) _progress.value = UpdateProgress.Idle }

@@ -209,6 +209,7 @@ fun PhotosScreen(nav: NavHostController, dayFilter: String?, placeFilter: String
             !loaded -> SkeletonGrid(columns)
             captures.isEmpty() -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 Header(selecting = false, selectedCount = 0, hasCaptures = false, searchOpen = false, onSearch = {}, onCalendar = { nav.navigate(Routes.CALENDAR) }, onSettings = { nav.navigate(Routes.SETTINGS) }, onEndSelect = {}, onSelectAll = {}, allSelected = false, onExport = {}, onDelete = {}, busy = false)
+                com.geosnap.app.feature.home.UpdateCard(Modifier.padding(horizontal = SIDE))
                 EmptyState(
                     title = "Your photos will show up here",
                     body = "Every capture keeps where and when it was taken. Take your first one.",
@@ -230,6 +231,7 @@ fun PhotosScreen(nav: NavHostController, dayFilter: String?, placeFilter: String
                 }
                 item(span = { GridItemSpan(maxLineSpan) }, key = "controls") {
                     Column(Modifier.padding(horizontal = 0.dp).padding(bottom = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                        if (!selecting) com.geosnap.app.feature.home.UpdateCard()
                         AnimatedVisibility(searchOpen || query.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                             SearchField(query, { query = it }, autoFocus = searchOpen && query.isEmpty())
                         }
