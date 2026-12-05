@@ -42,17 +42,42 @@ data class ResolvedPlace(
     /** Coordinates this lookup was made for, used to reject mismatched results. */
     val forLatitude: Double,
     val forLongitude: Double,
+    /** Structured address, so nothing (district, PIN…) is lost when the line is shortened. Null on old records. */
+    val parts: AddressParts? = null,
+    /** The named venue, when the place is one (hotel, shop, office). */
+    val venue: String? = null,
+    /** Metres from the GPS fix to the venue's map point, when known. */
+    val venueDistanceM: Double? = null,
+)
+
+/** An address split into its parts. Every field is optional; formatting skips the blanks. */
+@Serializable
+data class AddressParts(
+    val street: String? = null,
+    val area: String? = null,
+    val city: String? = null,
+    val district: String? = null,
+    val state: String? = null,
+    val postcode: String? = null,
+    val country: String? = null,
 )
 
 /** A user decision about what place to show; stored separately from the measured fix. */
 @Serializable
 data class PlaceOverride(
-    /** "custom" | "coordinates" | "hidden" */
+    /** "venue" | "street" | "custom" | "coordinates" | "hidden" */
     val kind: String,
     val label: String? = null,
     val editedAt: String,
+    /** For "venue" and "street": the place the user chose, verified against the fix when chosen. */
+    val place: ResolvedPlace? = null,
 ) {
     companion object {
+        /** A real venue inside the GPS accuracy, chosen by the user ("I'm inside this"). */
+        const val VENUE = "venue"
+        /** The measured street address, without a venue name. */
+        const val STREET = "street"
+        /** The user's own label. Shown as theirs, with the measured address kept underneath. */
         const val CUSTOM = "custom"
         const val COORDINATES = "coordinates"
         const val HIDDEN = "hidden"

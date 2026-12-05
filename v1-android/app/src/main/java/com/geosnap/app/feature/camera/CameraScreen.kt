@@ -219,7 +219,12 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     val captures by app.captures.captures.collectAsStateWithLifecycle()
     val permission by app.location.permission.collectAsStateWithLifecycle()
     val fix by app.location.fix.collectAsStateWithLifecycle()
-    val place by app.location.place.collectAsStateWithLifecycle()
+    val livePlace by app.location.place.collectAsStateWithLifecycle()
+    val pinned by app.location.pinned.collectAsStateWithLifecycle()
+    var placeSheet by remember { mutableStateOf(false) }
+    val fixNow by app.location.fix.collectAsStateWithLifecycle()
+    @Suppress("UNUSED_VARIABLE") val pinTick = pinned
+    val place = app.location.pinnedFor(fixNow) ?: livePlace
     val locError by app.location.error.collectAsStateWithLifecycle()
     val refreshing by app.location.refreshing.collectAsStateWithLifecycle()
     val engine = remember { CameraEngine(context) }
@@ -279,7 +284,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                 locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             !servicesOn -> turnOnLocation()
             !precise -> locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            else -> { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); app.location.refresh() }
+            else -> { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); placeSheet = true }
         }
     }
     // Location switched off on the phone: offer the one-tap "turn on" dialog once per camera session.
@@ -451,7 +456,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         }
     }
 
-    val chip = buildCameraChip(permission, fix, place, locError, p.units, now, servicesOn, precise)
+    val chip = buildCameraChip(permission, fix, place, locError, p.units, now, servicesOn, precise).let { c -> if (pinned != null && app.location.pinnedFor(fix) != null) c.copy(status = ChipStatus.Ready, label = "Here: ${pinned!!.place.venue ?: pinned!!.place.label}") else c }
     val stamp = remember(fix, place, permission, now / 1000, p) {
         val snap = snapshotAtShutter(fix, place, permission)
         buildStamp(StampInput(snap.fix, snap.fixStatus, snap.place, null, snap.capturedAt, snap.tzOffsetMinutes), StampOptions.from(p))
@@ -750,6 +755,27 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                 onClose = { panelOpen = false },
                 onReset = { val auto = ProSettings(); proSettings = auto; engine.setPro(auto); engine.setExposureIndex(0); engine.setZoomRatio(1f); locked = false },
             )
+        }
+    }
+
+    if (placeSheet) {
+        val f = fix
+        GeoSheet("Where are you?", onClose = { placeSheet = false }, testTag = "camera-place-sheet") {
+            GeoButton("Refresh GPS", { app.location.refresh() }, icon = Icons.refresh, variant = ButtonVariant.Text, compact = true, testTag = "camera-place-refresh")
+            if (f == null) Text("Waiting for a GPS fix…", style = Geo.t.caption)
+            else com.geosnap.app.feature.place.PlacePicker(
+                latitude = f.latitude, longitude = f.longitude, accuracyM = f.accuracy,
+                base = livePlace,
+                selected = when { pinned?.venue != null -> com.geosnap.app.feature.place.PickerSelected.Venue; pinned != null -> com.geosnap.app.feature.place.PickerSelected.Street; else -> com.geosnap.app.feature.place.PickerSelected.Automatic },
+                selectedVenue = pinned?.venue?.name, live = true, allowHideAndCoordinates = false, allowOwnLabel = false, currentLabel = null,
+            ) { choice ->
+                when (choice) {
+                    is com.geosnap.app.feature.place.PlaceChoice.AtVenue -> app.location.pin(com.geosnap.app.core.location.LocationRepository.PinnedPlace(choice.venue, choice.place, f.latitude, f.longitude))
+                    is com.geosnap.app.feature.place.PlaceChoice.Street -> app.location.pin(com.geosnap.app.core.location.LocationRepository.PinnedPlace(null, choice.place, f.latitude, f.longitude))
+                    else -> app.location.pin(null)
+                }
+                placeSheet = false
+            }
         }
     }
 

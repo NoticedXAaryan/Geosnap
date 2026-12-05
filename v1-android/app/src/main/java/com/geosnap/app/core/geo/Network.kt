@@ -1,6 +1,7 @@
 package com.geosnap.app.core.geo
 
 import kotlinx.coroutines.async
+import com.geosnap.app.core.logic.AddressFormat
 import com.geosnap.app.core.model.PlaceSource
 
 import android.content.Context
@@ -66,14 +67,19 @@ class PlaceLookup(private val context: Context, private val http: Http) {
         val base = (if (online) nominatim(latitude, longitude) else null) ?: device(latitude, longitude)
         val venue = venues?.await()?.let { VenuePick.choose(it, latitude, longitude, accuracyM) }
         if (venue == null) return@coroutineScope base
-        val city = base?.city
-        ResolvedPlace(
-            label = if (city != null && !venue.name.contains(city, ignoreCase = true)) "${venue.name}, $city" else venue.name,
-            address = listOfNotNull(venue.name, venue.address ?: base?.address).distinct().joinToString(", "),
-            city = city, region = base?.region, country = base?.country,
-            source = if (places.available) PlaceSource.Google else PlaceSource.Nominatim,
-            resolvedAt = java.time.Instant.now().toString(),
+        venuePlace(venue, base, latitude, longitude, if (places.available) PlaceSource.Google else PlaceSource.Nominatim)
+    }
+
+    /** A venue as a place: its own address parts first, gaps filled from the street lookup. */
+    fun venuePlace(venue: Venue, base: ResolvedPlace?, latitude: Double, longitude: Double, source: PlaceSource): ResolvedPlace {
+        val parts = AddressFormat.merge(venue.parts, base?.parts)
+        return ResolvedPlace(
+            label = AddressFormat.label(venue.name, parts),
+            address = AddressFormat.full(venue.name, parts).ifEmpty { listOfNotNull(venue.name, venue.address ?: base?.address).joinToString(", ") },
+            city = parts?.city ?: base?.city, region = parts?.state ?: base?.region, country = parts?.country ?: base?.country,
+            source = source, resolvedAt = java.time.Instant.now().toString(),
             forLatitude = latitude, forLongitude = longitude,
+            parts = parts, venue = venue.name, venueDistanceM = venue.distanceM,
         )
     }
 
@@ -109,13 +115,14 @@ class PlaceLookup(private val context: Context, private val http: Http) {
         return GeocodeParse.parseDevice(
             GeocodeParse.DeviceAddress(
                 name = address.featureName,
-                street = address.thoroughfare,
+                street = listOfNotNull(address.subThoroughfare, address.thoroughfare).joinToString(" ").ifEmpty { null },
                 district = address.subLocality,
                 city = address.locality,
                 subregion = address.subAdminArea,
                 region = address.adminArea,
                 country = address.countryName,
                 formattedAddress = line,
+                postcode = address.postalCode,
             ),
             latitude, longitude,
         )

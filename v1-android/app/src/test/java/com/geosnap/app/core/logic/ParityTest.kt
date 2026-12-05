@@ -147,12 +147,19 @@ class ParityTest {
         assertEquals(PlaceKind.Near, describePlace(pi(base.copy(fix = pFix.copy(accuracy = null)))).kind)
         assertEquals(PlaceKind.Near, describePlace(pi(base.copy(fixStatus = FixStatus.Stale))).kind)
         describePlace(pi(base.copy(override = PlaceOverride("custom", "Site B gate", "x")))).let {
-            assertEquals(PlaceKind.Edited, it.kind); assertEquals("Site B gate", it.primary); assertTrue(it.secondary.contains("18.52040"))
+            assertEquals(PlaceKind.Edited, it.kind); assertEquals("Site B gate", it.primary); assertEquals(base.place!!.address, it.secondary)
         }
         assertEquals("18.52040° N, 73.85670° E", describePlace(pi(base.copy(override = PlaceOverride("coordinates", null, "x")))).primary)
         describePlace(pi(base.copy(override = PlaceOverride("hidden", null, "x")))).let { assertEquals(PlaceKind.Hidden, it.kind); assertFalse(it.locationVisible) }
         assertEquals(PlaceKind.Coordinates, describePlace(pi(base.copy(place = null))).kind)
         assertTrue(describePlace(pi(base.copy(fix = null, place = null, fixStatus = FixStatus.Denied))).secondary.contains("permission", ignoreCase = true))
+        // A label without an address keeps the coordinates underneath.
+        assertTrue(describePlace(pi(base.copy(place = null, override = PlaceOverride("custom", "Site B gate", "x")))).secondary.contains("18.52040"))
+        // A chosen venue shows its full address.
+        val chosen = base.place!!.copy(label = "Cafe Goodluck, Pune", address = "Cafe Goodluck, FC Road, Pune, Maharashtra 411004")
+        describePlace(pi(base.copy(override = PlaceOverride("venue", chosen.label, "x", chosen)))).let {
+            assertEquals(PlaceKind.Matched, it.kind); assertEquals("Cafe Goodluck, Pune", it.primary); assertTrue(it.secondary.endsWith("411004"))
+        }
     }
 
     @Test fun buildStampPill() {
