@@ -1,16 +1,31 @@
 name: Android release
+# One workflow, two channels:
+#   preview → GitHub pre-release "android-preview-vX.Y.Z", installs as "GeoSnap Preview". Testers get it
+#             through the in-app update banner. Use this first.
+#   stable  → GitHub release "android-vX.Y.Z", installs as "GeoSnap". Run it after the preview is tested.
+# Both publish the APK, an update feed and the SHA-256, then redeploy the website so the Downloads page,
+# the download buttons and llms.txt show the new version.
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: preview (testers) or stable (everyone)
+        type: choice
+        options: [preview, stable]
+        default: preview
       version_name:
-        description: Android version name (for example, 1.1.0)
+        description: Version name, for example 1.2.0
         required: true
       version_code:
-        description: Android version code, greater than previous releases
+        description: Version code, higher than every earlier release
         required: true
+      highlights:
+        description: "What's new, separated by ; (shown in release notes and on the website)"
+        required: false
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: geosnap-android-release
@@ -21,9 +36,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: android-release
     env:
+      CHANNEL: ${{ inputs.channel }}
       VERSION_NAME: ${{ inputs.version_name }}
       VERSION_CODE: ${{ inputs.version_code }}
-      UPDATE_FEED_URL: ${{ vars.GEOSNAP_UPDATE_FEED_URL }}
+      HIGHLIGHTS: ${{ inputs.highlights }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
@@ -32,71 +48,95 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Validate release inputs
+
+      - name: Check inputs
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main ]]
-          [[ "$VERSION_NAME" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
-          [[ -z "$UPDATE_FEED_URL" || "$UPDATE_FEED_URL" == https://* ]]
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq             '.[] | select(.tag_name | startswith("android-v")) | .tag_name' | sed -n '1p')
-          if [[ -n "$latest" ]]; then
-            gh release download "$latest" --pattern geosnap-update.json --output "$RUNNER_TEMP/previous.json"
-            previous=$(jq -er '.versionCode' "$RUNNER_TEMP/previous.json")
-            (( VERSION_CODE > previous ))
-          else
-            (( VERSION_CODE > 10 ))
-          fi
-          git check-ref-format "refs/tags/android-v$VERSION_NAME"
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Release from main only"; exit 1; }
+          [[ "$VERSION_NAME" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Version name must look like 1.2.0"; exit 1; }
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]] || { echo "::error::Version code must be a positive number"; exit 1; }
+          if [[ "$CHANNEL" == preview ]]; then tag="android-preview-v$VERSION_NAME"; else tag="android-v$VERSION_NAME"; fi
+          if gh release view "$tag" >/dev/null 2>&1; then echo "::error::$tag already exists"; exit 1; fi
+          # Version codes must rise across both channels so every install can update.
+          highest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].body // ""' | grep -oE 'APK version code: [0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1 || true)
+          highest=${highest:-10}
+          (( VERSION_CODE > highest )) || { echo "::error::Version code must be greater than $highest"; exit 1; }
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
       - name: Provision Android SDK
         run: sdkmanager 'platforms;android-37.2'
-      - name: Build and verify APK
+
+      - name: Test
+        working-directory: v1-android
+        run: bash gradlew :app:lintDebug :app:testDebugUnitTest
+
+      - name: Build and sign
         working-directory: v1-android
         env:
+          GEOSNAP_PREVIEW_KEYSTORE_B64: ${{ secrets.GEOSNAP_PREVIEW_KEYSTORE_B64 }}
           GEOSNAP_KEYSTORE_B64: ${{ secrets.GEOSNAP_KEYSTORE_B64 }}
           GEOSNAP_STORE_PASSWORD: ${{ secrets.GEOSNAP_STORE_PASSWORD }}
           GEOSNAP_KEY_ALIAS: ${{ secrets.GEOSNAP_KEY_ALIAS }}
           GEOSNAP_KEY_PASSWORD: ${{ secrets.GEOSNAP_KEY_PASSWORD }}
           GEOSNAP_SUPPORT_UPI: ${{ secrets.GEOSNAP_SUPPORT_UPI }}
           GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+          EXPECTED_CERT: ${{ inputs.channel == 'preview' && vars.GEOSNAP_PREVIEW_CERT_SHA256 || vars.GEOSNAP_RELEASE_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
-          : "${GEOSNAP_KEYSTORE_B64:?Configure the established signing key}"
-          : "${GEOSNAP_STORE_PASSWORD:?Configure the keystore password}"
-          : "${GEOSNAP_KEY_ALIAS:?Configure the key alias}"
-          : "${GEOSNAP_KEY_PASSWORD:?Configure the key password}"
-          export GEOSNAP_KEYSTORE="$RUNNER_TEMP/geosnap-release.jks"
           umask 077
-          trap 'rm -f "$GEOSNAP_KEYSTORE"' EXIT
-          printf '%s' "$GEOSNAP_KEYSTORE_B64" | base64 --decode > "$GEOSNAP_KEYSTORE"
-          bash gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleRelease             "-PgeosnapVersionName=$VERSION_NAME" "-PgeosnapVersionCode=$VERSION_CODE"
-          mkdir -p "$RUNNER_TEMP/geosnap-release"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/geosnap-release/geosnap.apk"
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify             "$RUNNER_TEMP/geosnap-release/geosnap.apk"
+          if [[ "$CHANNEL" == preview ]]; then
+            : "${GEOSNAP_PREVIEW_KEYSTORE_B64:?Add the preview signing keystore as GEOSNAP_PREVIEW_KEYSTORE_B64 (see docs/PUBLISH-ANDROID.md)}"
+            export GEOSNAP_PREVIEW_KEYSTORE="$RUNNER_TEMP/preview.keystore"
+            printf '%s' "$GEOSNAP_PREVIEW_KEYSTORE_B64" | base64 --decode > "$GEOSNAP_PREVIEW_KEYSTORE"
+            flags="-PgeosnapPreview=true"; apk=geosnap-preview.apk
+          else
+            : "${GEOSNAP_KEYSTORE_B64:?Add the release keystore as GEOSNAP_KEYSTORE_B64 (see docs/PUBLISH-ANDROID.md)}"
+            : "${GEOSNAP_STORE_PASSWORD:?Add GEOSNAP_STORE_PASSWORD}"; : "${GEOSNAP_KEY_ALIAS:?Add GEOSNAP_KEY_ALIAS}"; : "${GEOSNAP_KEY_PASSWORD:?Add GEOSNAP_KEY_PASSWORD}"
+            export GEOSNAP_KEYSTORE="$RUNNER_TEMP/release.jks"
+            printf '%s' "$GEOSNAP_KEYSTORE_B64" | base64 --decode > "$GEOSNAP_KEYSTORE"
+            flags=""; apk=geosnap.apk
+          fi
+          trap 'rm -f "$RUNNER_TEMP/preview.keystore" "$RUNNER_TEMP/release.jks"' EXIT
+          bash gradlew :app:assembleRelease $flags "-PgeosnapVersionName=$VERSION_NAME" "-PgeosnapVersionCode=$VERSION_CODE"
+          mkdir -p "$RUNNER_TEMP/out"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/$apk"
+          signer="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
+          "$signer" verify "$RUNNER_TEMP/out/$apk"
+          # Signature continuity: a different certificate would stop existing installs from updating.
+          cert=$("$signer" verify --print-certs "$RUNNER_TEMP/out/$apk" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "Certificate SHA-256: $cert"
+          if [[ -n "$EXPECTED_CERT" && "${cert,,}" != "${EXPECTED_CERT,,}" ]]; then echo "::error::Signing certificate changed ($cert). Existing installs could not update."; exit 1; fi
+          echo "APK=$apk" >> "$GITHUB_ENV"
+
       - name: Publish GitHub release
         shell: bash
         run: |
           set -euo pipefail
-          tag="android-v$VERSION_NAME"
-          cd "$RUNNER_TEMP/geosnap-release"
-          sha=$(sha256sum geosnap.apk | cut -d ' ' -f 1)
-          jq -n --arg name "$VERSION_NAME" --argjson code "$VERSION_CODE" --arg sha "$sha"             --arg release "https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"             --arg apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/geosnap.apk"             '{appId:"com.geosnap.app",versionName:$name,versionCode:$code,sha256:$sha,releaseUrl:$release,downloadUrl:$apk}' > geosnap-update.json
-          gh release create "$tag" geosnap.apk geosnap-update.json --repo "$GITHUB_REPOSITORY"             --target "$GITHUB_SHA" --title "GeoSnap Android $VERSION_NAME" --generate-notes
-      - name: Prepare public landing page and update feed
-        if: ${{ vars.GEOSNAP_UPDATE_FEED_URL != '' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$UPDATE_FEED_URL" == https://*/geosnap-update.json ]]
-          mkdir -p "$RUNNER_TEMP/geosnap-site"
-          cp -R landing/. "$RUNNER_TEMP/geosnap-site/"
-          cp "$RUNNER_TEMP/geosnap-release/geosnap.apk" "$RUNNER_TEMP/geosnap-site/"
-          jq --arg apk "${UPDATE_FEED_URL%/*}/geosnap.apk" '.downloadUrl = $apk'             "$RUNNER_TEMP/geosnap-release/geosnap-update.json" > "$RUNNER_TEMP/geosnap-site/geosnap-update.json"
-      - uses: actions/upload-artifact@v4
-        if: ${{ vars.GEOSNAP_UPDATE_FEED_URL != '' }}
-        with:
-          name: geosnap-public-site
-          path: ${{ runner.temp }}/geosnap-site
+          cd "$RUNNER_TEMP/out"
+          sha=$(sha256sum "$APK" | cut -d ' ' -f 1)
+          if [[ "$CHANNEL" == preview ]]; then app_id=com.geosnap.app.preview; title="GeoSnap Android Preview $VERSION_NAME"; else app_id=com.geosnap.app; title="GeoSnap $VERSION_NAME"; fi
+          base="https://github.com/$GITHUB_REPOSITORY/releases"
+          jq -n --arg id "$app_id" --arg name "$VERSION_NAME" --argjson code "$VERSION_CODE" --arg sha "$sha" --arg ch "$CHANNEL" \
+            --arg release "$base/tag/$TAG" --arg apk "$base/download/$TAG/$APK" \
+            '{appId:$id,channel:$ch,versionName:$name,versionCode:$code,sha256:$sha,releaseUrl:$release,downloadUrl:$apk}' > geosnap-update.json
+          {
+            if [[ -n "$HIGHLIGHTS" ]]; then echo "### What's new"; echo; IFS=';' read -ra items <<< "$HIGHLIGHTS"; for i in "${items[@]}"; do t="$(echo "$i" | xargs)"; [[ -n "$t" ]] && echo "- $t"; done; echo; fi
+            if [[ "$CHANNEL" == preview ]]; then echo "Preview build for testing. Installs as **GeoSnap Preview** next to the stable app, and updates itself from inside the app."; else echo "Installs as **GeoSnap**. Existing installs update from inside the app."; fi
+            echo
+            echo "Android 8.0 or later. Download: https://geospace.aaaryan.space/downloads/"
+            echo
+            echo "APK version code: $VERSION_CODE"
+            echo
+            echo "Source: $GITHUB_SHA"
+            echo
+            echo "SHA-256: ${sha^^}"
+          } > notes.md
+          args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md)
+          if [[ "$CHANNEL" == preview ]]; then args+=(--prerelease); else args+=(--latest); fi
+          gh release create "$TAG" "$APK" geosnap-update.json "${args[@]}"
+
+      - name: Update the website
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main

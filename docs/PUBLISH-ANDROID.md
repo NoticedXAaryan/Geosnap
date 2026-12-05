@@ -1,16 +1,37 @@
-# Android releases and updates
+# Releasing GeoSnap
 
-GitHub's **Android release** workflow builds a signed APK on demand from `main`. It runs Android tests and lint, requires an increasing numeric version code, and publishes the APK with a JSON manifest and SHA-256. Choose a semantic version name and a code higher than the last GitHub release. The first code must exceed the local baseline of 10.
+One GitHub workflow, **Android release**, publishes every version. Run it twice per version: first as a preview for testers, then as stable for everyone. Each run tests, builds, signs, publishes a GitHub release with the APK, update feed and SHA-256, and then redeploys the website.
 
-In the repository's `android-release` environment, configure the established Android signing material as `GEOSNAP_KEYSTORE_B64`, `GEOSNAP_STORE_PASSWORD`, `GEOSNAP_KEY_ALIAS` and `GEOSNAP_KEY_PASSWORD`. The optional `GEOSNAP_SUPPORT_UPI` environment secret configures the receiver shown by a user's UPI app. Use a signing key whose certificate matches any APK already distributed to users. Verify the install as an in-place update before announcing a release.
+| Channel | Tag | Installs as | Who gets it |
+| --- | --- | --- | --- |
+| `preview` | `android-preview-v1.2.0` (pre-release) | GeoSnap Preview | Testers. Preview installs see an update banner. |
+| `stable` | `android-v1.2.0` (latest release) | GeoSnap | Everyone. Stable installs see an update banner, and the website's main button switches to it. |
 
-The public GitHub release asset `geosnap-update.json` is the Android app's default feed. GeoSnap checks it when the app starts and offers a download in **Settings → About**. Android confirms APK installation and verifies the signing certificate. The landing page links to the latest GitHub APK as soon as the workflow publishes it.
+## Ship an update
 
-The `landing/` directory can also be served as a static site. When a domain is chosen, keep GitHub as the update feed or set `GEOSNAP_UPDATE_FEED_URL` to that domain's HTTPS `geosnap-update.json` location. The workflow can prepare the corresponding static-site artifact. It does not deploy a website automatically.
+1. Merge the change into `main`.
+2. In GitHub, open **Actions → Android release → Run workflow**. Choose `preview`, a version name such as `1.2.0`, a version code higher than every earlier release (the workflow checks), and a few highlights separated by `;`.
+3. Install the preview on real phones, or wait for the in-app banner. Test it.
+4. When it's ready, run **Android release** again with `stable`, the same version name and a higher version code.
 
-## Preview build
+Nothing else is needed. Within minutes, [the Downloads page](https://geospace.aaaryan.space/downloads/) lists the new version with its notes and checksum, every download button points to it, and installed apps offer the update.
 
-The public test APK uses `-PgeosnapPreview=true`, a separate application ID, Android's debug signing key and a blank UPI receiver. Publish it only as a GitHub prerelease. The stable update feed skips prereleases. Keep a consistent preview signing certificate if offering in-place preview upgrades.
+## Website
+
+The site in `site/` deploys to Cloudflare (Workers static assets) at `geospace.aaaryan.space` on every push to `main` that changes it, and after every release. The old `noticedxaaryan.github.io/Geosnap` pages redirect there. To deploy by hand: `cd site`, then `npx wrangler login` once, then `npm run deploy`.
+
+## One-time setup
+
+Add these in **GitHub → Settings → Secrets and variables → Actions**. Secrets for releases go in the `android-release` environment.
+
+| Name | Where | What it is |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Repository secret | Cloudflare API token from the "Edit Cloudflare Workers" template, limited to this account and the `aaaryan.space` zone. Lets CI deploy the website. |
+| `GEOSNAP_PREVIEW_KEYSTORE_B64` | `android-release` secret | Base64 of the keystore that signed Preview 1.0 and 1.1 (the release machine's `~/.android/debug.keystore`). Previews must keep this key, or testers can't update in place. |
+| `GEOSNAP_PREVIEW_CERT_SHA256` | `android-release` variable | `93426ef17f443340406a77afa0029fffee3f276becca7009dede2c963c94e3ed`. CI refuses a preview signed with any other key. |
+| `GEOSNAP_KEYSTORE_B64`, `GEOSNAP_STORE_PASSWORD`, `GEOSNAP_KEY_ALIAS`, `GEOSNAP_KEY_PASSWORD` | `android-release` secrets | The stable release key. Create it once and back it up offline: every future stable update must be signed with it. |
+| `GEOSNAP_RELEASE_CERT_SHA256` | `android-release` variable | The stable key's certificate SHA-256, so CI refuses a mismatched signature. |
+| `GEOSNAP_SUPPORT_UPI`, `GOOGLE_MAPS_ANDROID_API_KEY` | `android-release` secrets | Optional. |
 
 ## Google Maps and venue names (optional, recommended)
 
@@ -22,6 +43,3 @@ GeoSnap works without Google using OpenStreetMap. With one Google Maps Platform 
 
 Without a key, the app keeps using OpenStreetMap tiles plus OSM venue names, and you can still pick a nearby place by hand under **Place**.
 
-## Website and download link
-
-`landing/` deploys to GitHub Pages on every push to `main`. `https://<domain>/download/` always resolves to the newest APK: stable `android-v*` releases first, then `android-preview-v*`. To serve the site at `geospace.aaaryan.space`, add a DNS record in Cloudflare: `CNAME geospace → noticedxaaryan.github.io` with **DNS only** (grey cloud). Then set the Pages custom domain to that name and enable **Enforce HTTPS**.

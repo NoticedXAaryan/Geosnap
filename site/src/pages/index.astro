@@ -32,19 +32,28 @@ import Icon from '../components/Icon.astro';
     </div>
   </section>
 
-  <!-- Line art: the mark's viewfinder closes on the pin while accuracy rings draw out. -->
-  <section class="interlude" data-interlude aria-hidden="true">
+  <!-- GPS lock: rings converge, the pin drops, the viewfinder closes into the GeoSnap mark, the place appears. -->
+  <section class="interlude" data-interlude aria-label="How GeoSnap locks onto a place">
     <div class="interlude-stage">
-      <div class="glow glow-yellow"></div>
-      <svg viewBox="0 0 400 400">
-        <circle data-draw cx="200" cy="200" r="190" stroke-dasharray="4 8" />
-        <circle data-draw cx="200" cy="200" r="150" />
-        <circle data-draw cx="200" cy="200" r="110" />
-        <path data-draw class="y" d="M120 92h-18a36 36 0 0 0-36 36v18" />
-        <path data-draw class="y" d="M280 308h18a36 36 0 0 0 36-36v-18" />
-        <path data-draw d="M200 116c-36 0-62 27-62 61 0 30 24 55 53 87a12 12 0 0 0 18 0c29-32 53-57 53-87 0-34-26-61-62-61Z" />
-        <circle data-draw cx="200" cy="176" r="24" />
+      <div class="glow glow-yellow" aria-hidden="true"></div>
+      <p class="lock-hud" aria-hidden="true"><i></i><span data-acc>Finding you…</span></p>
+      <svg class="lock" viewBox="0 0 400 400" aria-hidden="true">
+        <g data-rings>
+          <circle cx="200" cy="192" r="176" class="ring dash" />
+          <circle cx="200" cy="192" r="132" class="ring" />
+          <circle cx="200" cy="192" r="92" class="ring" />
+        </g>
+        <ellipse data-shadow cx="200" cy="254" rx="30" ry="7" class="shadow" />
+        <g transform="translate(72 64)">
+          <path data-pin class="pin" fill-rule="evenodd" d="M128 51C96.5 51 73 74.9 73 105.1C73 132 94.6 154.1 119.8 182.2C124.2 187.2 131.8 187.2 136.2 182.2C161.4 154.1 183 132 183 105.1C183 74.9 159.5 51 128 51ZM128 81A24 24 0 1 0 128 129A24 24 0 1 0 128 81Z" />
+          <path data-corner class="corner" d="M73 41H60A32 32 0 0 0 28 73V87" />
+          <path data-corner class="corner" d="M183 215H196A32 32 0 0 0 228 183V169" />
+        </g>
       </svg>
+      <div class="lock-readout">
+        <p class="lock-coords" data-coords>18.921700° N · 72.833300° E</p>
+        <p class="lock-venue" data-venue>Taj Mahal Palace, Mumbai</p>
+      </div>
     </div>
   </section>
 
@@ -126,7 +135,7 @@ import Icon from '../components/Icon.astro';
   </section>
 
   <section class="band-photo" aria-labelledby="band-title">
-    <img src="/assets/photo-ridge.webp" width="1250" height="1250" alt="Two hikers crossing an ochre volcanic plateau under a pale sky" loading="lazy" data-parallax />
+    <img class="bg" src="/assets/photo-ridge.webp" width="1250" height="1250" alt="Two hikers crossing an ochre volcanic plateau under a pale sky" loading="lazy" data-parallax />
     <img class="mark" src="/assets/brand/mark-paper.svg" width="256" height="256" alt="" />
     <div class="wrap">
       <p class="eyebrow">For walks, trips and site visits</p>

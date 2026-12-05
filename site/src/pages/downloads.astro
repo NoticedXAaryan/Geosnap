@@ -1,0 +1,114 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import Icon from '../components/Icon.astro';
+import { getReleases, getLatest, formatDate, formatSize } from '../lib/releases';
+
+const releases = await getReleases();
+const latest = await getLatest();
+const older = releases.filter((r) => r.tag !== latest?.tag);
+const schema = latest ? [{
+  '@type': 'SoftwareApplication', name: `GeoSnap ${latest.version}`, softwareVersion: latest.version,
+  operatingSystem: 'Android 8.0+', applicationCategory: 'PhotographyApplication', datePublished: latest.date,
+  downloadUrl: latest.apk?.url, fileSize: latest.apk ? formatSize(latest.apk.size) : undefined,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+}] : [];
+---
+<Base title="Downloads — GeoSnap" description="Download the latest GeoSnap APK for Android, or any previous version, with release notes and SHA-256 checksums." page="downloads" schema={schema}>
+  <section class="page-head">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <Contours rings={10} />
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Downloads</p>
+      <h1 data-reveal>Get GeoSnap.</h1>
+      <p class="lede" data-reveal>Free for Android 8 and up. The app updates itself after this — you only download once.</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-labelledby="latest-title">
+    <div class="wrap">
+      {latest ? (
+        <article class="dl-latest" data-reveal>
+          <div class="dl-main">
+            <div class="dl-badges">
+              <span class={`badge ${latest.channel}`}>{latest.channel === 'stable' ? 'Stable' : 'Preview'}</span>
+              <span class="badge plain">Latest</span>
+            </div>
+            <h2 id="latest-title">GeoSnap {latest.version}</h2>
+            <p class="dl-meta">{formatDate(latest.date)}{latest.apk && ` · ${formatSize(latest.apk.size)}`} · Android 8.0+</p>
+            {latest.notes.length > 0 && <ul class="dl-notes">{latest.notes.slice(0, 5).map((n) => <li>{n}</li>)}</ul>}
+            <div class="row" style="display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.6rem">
+              <a class="btn btn-yellow" href={latest.apk?.url ?? latest.url}><Icon name="download" />Download {latest.version}</a>
+              <a class="btn btn-glass" href={latest.url}>Release notes ↗</a>
+            </div>
+            {latest.sha256 && (
+              <div class="sha"><span>SHA-256</span><code>{latest.sha256}</code><button type="button" class="copy" data-copy={latest.sha256}>Copy</button></div>
+            )}
+          </div>
+          <div class="qr dl-qr">
+            <img src="/assets/qr-download.svg" width="240" height="240" alt="QR code for geospace.aaaryan.space/download" />
+            <p>On a computer? Scan with your phone.</p>
+          </div>
+        </article>
+      ) : (
+        <article class="dl-latest" data-reveal>
+          <div class="dl-main"><h2 id="latest-title">Latest release</h2><p class="dl-meta">See every version on GitHub.</p>
+            <a class="btn btn-yellow" href="https://github.com/NoticedXAaryan/Geosnap/releases">Open GitHub releases ↗</a></div>
+        </article>
+      )}
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-labelledby="channels-title">
+    <div class="wrap">
+      <h2 id="channels-title" class="sr-only">Which version should I pick?</h2>
+      <div class="channels">
+        <div class="channel" data-reveal><span class="badge stable">Stable</span><h3>For everyone</h3><p>Tested and signed. Installs as “GeoSnap”.</p></div>
+        <div class="channel" data-reveal data-delay=".06"><span class="badge preview">Preview</span><h3>Try new things first</h3><p>Newest features, tested on fewer phones. Installs as “GeoSnap Preview”, next to the stable app.</p></div>
+        <div class="channel" data-reveal data-delay=".12"><Icon name="update" class="hl" /><h3>Updates itself</h3><p>Once installed, GeoSnap tells you when a new version is ready.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-labelledby="all-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="all-title" data-reveal>Previous versions</h2></div>
+      {older.length ? (
+        <ol class="versions" reversed>
+          {older.map((r) => (
+            <li class="version" data-reveal>
+              <div class="v-head">
+                <span class={`badge ${r.channel}`}>{r.channel === 'stable' ? 'Stable' : 'Preview'}</span>
+                <strong>{r.version}</strong>
+                <span class="v-date">{formatDate(r.date)}{r.apk && ` · ${formatSize(r.apk.size)}`}</span>
+              </div>
+              <div class="v-actions">
+                <a class="btn btn-glass btn-sm" href={r.url}>Notes ↗</a>
+                {r.apk && <a class="btn btn-paper btn-sm" href={r.apk.url}><Icon name="download" />APK</a>}
+              </div>
+              {r.sha256 && <code class="v-sha">SHA-256 {r.sha256}</code>}
+            </li>
+          ))}
+        </ol>
+      ) : <p class="muted">No earlier versions yet.</p>}
+      <p class="muted" style="margin-top:2rem">Every build is also on <a href="https://github.com/NoticedXAaryan/Geosnap/releases">GitHub releases ↗</a>.</p>
+    </div>
+  </section>
+
+  <section class="section light" aria-labelledby="verify-title">
+    <div class="wrap split" style="align-items:start">
+      <div><p class="eyebrow">Optional</p><h2 id="verify-title">Check your download.</h2></div>
+      <div>
+        <p class="lede">Each release lists the APK's SHA-256. Compare it with your file to be sure it's the real one.</p>
+        <pre class="cmd"><code>certutil -hashfile geosnap-preview.apk SHA256</code></pre>
+        <p class="muted" style="font-size:.95rem">On a Mac or Linux: <code>shasum -a 256 geosnap-preview.apk</code></p>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy ?? ''); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1600); } catch { /* clipboard blocked */ }
+    }));
+  </script>
+</Base>

@@ -1,45 +1,83 @@
 ---
 import '../styles/global.css';
+import { getLatest } from '../lib/releases';
 
 interface Props {
   title: string;
   description: string;
-  page?: 'home' | 'places' | 'features' | 'privacy' | 'help' | 'about' | 'download' | '404';
+  page?: 'home' | 'places' | 'features' | 'privacy' | 'help' | 'about' | 'download' | 'downloads' | '404';
   image?: string;
   preloader?: boolean;
+  schema?: Record<string, unknown>[];
 }
-const { title, description, page = 'home', image = '/assets/photo-ridge.webp', preloader = false } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const { title, description, page = 'home', image = '/og.png', preloader = false, schema = [] } = Astro.props;
+const site = Astro.site!;
+const canonical = new URL(Astro.url.pathname, site);
+const latest = await getLatest();
 const links = [
   { href: '/places/', label: 'Place names', key: 'places' },
   { href: '/features/', label: 'Features', key: 'features' },
   { href: '/privacy/', label: 'Privacy', key: 'privacy' },
   { href: '/help/', label: 'Help', key: 'help' },
+  { href: '/downloads/', label: 'Downloads', key: 'downloads' },
 ];
+
+// Structured data: who makes GeoSnap, what it is, and where to get it.
+const org = {
+  '@type': 'Organization', '@id': `${site}#org`, name: 'GeoSnap', url: site.href,
+  logo: { '@type': 'ImageObject', url: new URL('/assets/brand/app-icon-512.png', site).href, width: 512, height: 512 },
+  sameAs: ['https://github.com/NoticedXAaryan/Geosnap'],
+};
+const app = {
+  '@type': 'MobileApplication', '@id': `${site}#app`, name: 'GeoSnap',
+  alternateName: 'GeoSnap geotag camera',
+  description: 'Free, ad-free, open-source Android camera that stamps each photo with the real place you are in, the GPS fix and its accuracy, and the time.',
+  operatingSystem: 'Android 8.0 or later', applicationCategory: 'PhotographyApplication',
+  url: site.href, downloadUrl: new URL('/downloads/', site).href, installUrl: latest?.apk?.url,
+  softwareVersion: latest?.version, datePublished: latest?.date,
+  image: new URL('/assets/brand/app-icon-512.png', site).href,
+  screenshot: ['/assets/app-gallery.webp', '/assets/app-places.webp', '/assets/app-nearby.webp'].map((p) => new URL(p, site).href),
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+  isAccessibleForFree: true, license: 'https://opensource.org/licenses/MIT', publisher: { '@id': `${site}#org` },
+  featureList: ['Venue-accurate place names', 'GPS accuracy on every photo', 'Original files kept untouched', 'Map card stamp with custom logo', 'Landscape and portrait stamps', 'Video with pause and resume', 'Trips, places map and photo layouts', 'CSV and ZIP exports with SHA-256 checksums', 'Works offline, no account, no ads'],
+};
+const website = { '@type': 'WebSite', '@id': `${site}#web`, url: site.href, name: 'GeoSnap', publisher: { '@id': `${site}#org` } };
+const graph = { '@context': 'https://schema.org', '@graph': [org, website, app, ...schema] };
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" class="at-top">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#171914" />
+    <meta name="application-name" content="GeoSnap" />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="GeoSnap for AI assistants" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="GeoSnap" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL(image, Astro.site)} />
+    <meta property="og:image" content={new URL(image, site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="GeoSnap — a camera for the places you go" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={new URL(image, site)} />
+    <script type="application/ld+json" set:html={JSON.stringify(graph)} />
+    {latest?.apk && <script type="application/json" id="gs-release" set:html={JSON.stringify({ url: latest.apk.url, version: latest.version, preview: latest.channel === 'preview', size: latest.apk.size })} />}
     <script is:inline>
-      // Respect reduced motion before first paint; the preloader shows once per visit.
+      // Before first paint: reduced motion, the once-per-visit preloader, and the header's scroll state.
       const d = document.documentElement;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('no-motion');
       try { if (sessionStorage.getItem('gs-seen')) d.classList.add('seen'); } catch {}
+      if (scrollY > 40) d.classList.remove('at-top');
     </script>
   </head>
   <body data-page={page}>
@@ -56,12 +94,13 @@ const links = [
       </div>
     )}
 
+    <a class="brand-top" href="/" aria-label="GeoSnap home"><img src="/assets/brand/lockup-paper.svg" width="168" height="40" alt="GeoSnap" /></a>
     <header class="nav glass" data-nav>
-      <a class="nav-home" href="/" aria-label="GeoSnap home"><img src="/assets/brand/mark-ink.svg" width="24" height="24" alt="" /></a>
+      <a class="nav-home" href="/" aria-label="GeoSnap home" tabindex="-1"><img src="/assets/brand/mark-ink.svg" width="24" height="24" alt="" /></a>
       <nav class="nav-links" aria-label="Main">
         {links.map((l) => <a href={l.href} aria-current={page === l.key ? 'page' : undefined}>{l.label}</a>)}
       </nav>
-      <a class="btn btn-yellow" href="/download/" data-download>Download</a>
+      <a class="btn btn-yellow" href="/download/" data-download>Get the app</a>
       <button class="nav-menu" type="button" aria-expanded="false" aria-controls="nav-sheet" data-menu><span class="lines" aria-hidden="true"></span>Menu</button>
     </header>
     <div class="nav-sheet" id="nav-sheet" hidden data-sheet>
@@ -74,27 +113,29 @@ const links = [
       <slot />
     </main>
 
-    <footer class="footer">
+    <footer class="foot">
       <div class="wrap">
-        <div>
-          <img class="lockup" src="/assets/brand/lockup-paper.svg" width="160" height="40" alt="GeoSnap" />
-          <p>A camera for the places you go. Free, open source, no ads.</p>
+        <div class="foot-top">
+          <div>
+            <p class="foot-kicker">Questions, ideas, bugs</p>
+            <a class="foot-big" href="https://github.com/NoticedXAaryan/Geosnap/discussions">Talk to us on GitHub ↗</a>
+          </div>
+          <div class="foot-cta">
+            <p class="foot-title">A camera for the places you go</p>
+            <p class="foot-sub" data-release-meta>{latest ? `Version ${latest.version}${latest.channel === 'preview' ? ' preview' : ''} · Android 8.0+` : 'Android 8.0+'}</p>
+            <a class="btn btn-paper btn-sm" href="/downloads/">Downloads</a>
+          </div>
         </div>
-        <div>
-          <h4>Product</h4>
-          <ul><li><a href="/places/">Place names</a></li><li><a href="/features/">Features</a></li><li><a href="/download/">Download</a></li></ul>
+        <nav class="foot-links" aria-label="Footer">
+          <a href="/places/">Place names</a><a href="/features/">Features</a><a href="/privacy/">Privacy</a><a href="/help/">Help</a><a href="/downloads/">Downloads</a><a href="https://github.com/NoticedXAaryan/Geosnap">GitHub ↗</a>
+        </nav>
+        <div class="foot-mark" aria-hidden="true">
+          <div class="glow glow-yellow"></div>
+          <img src="/assets/brand/wordmark-paper.svg" width="590" height="126" alt="" />
         </div>
-        <div>
-          <h4>Trust</h4>
-          <ul><li><a href="/privacy/">Privacy</a></li><li><a href="/about/">About</a></li><li><a href="https://github.com/NoticedXAaryan/Geosnap">Source code ↗</a></li></ul>
-        </div>
-        <div>
-          <h4>Support</h4>
-          <ul><li><a href="/help/">Help</a></li><li><a href="/help/#install">Install guide</a></li><li><a href="https://github.com/NoticedXAaryan/Geosnap/issues">Report a problem ↗</a></li></ul>
-        </div>
-        <div class="fine">
-          <span>© 2026 GeoSnap · MIT licence</span>
-          <span>Map data © OpenStreetMap contributors</span>
+        <div class="foot-fine">
+          <span>© 2026 GeoSnap · Open source, MIT licence · Map data © OpenStreetMap contributors</span>
+          <span><a href="/privacy/">Privacy</a><a href="/about/">About</a><a href="/llms.txt">For AI assistants</a></span>
         </div>
       </div>
     </footer>

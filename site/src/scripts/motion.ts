@@ -37,6 +37,11 @@ function splitWords(el: HTMLElement) {
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 function nav() {
+  // Header: full logo top-left at the top of the page; tucked into the pill once you scroll.
+  const root = document.documentElement;
+  const onScroll = () => root.classList.toggle('at-top', window.scrollY < 40);
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
   const button = $('[data-menu]');
   const sheet = $('[data-sheet]');
   if (!button || !sheet) return;
@@ -87,12 +92,32 @@ function hero() {
 function interlude() {
   const root = $('[data-interlude]');
   if (!root) return;
-  const lines = $$<SVGGeometryElement>('[data-draw]', root);
-  lines.forEach((p) => { const len = p.getTotalLength(); gsap.set(p, { strokeDasharray: len, strokeDashoffset: len }); });
-  const tl = gsap.timeline({ scrollTrigger: { trigger: root, start: 'top top', end: 'bottom bottom', scrub: 1 } });
-  tl.to(lines, { strokeDashoffset: 0, ease: 'none', stagger: .12, duration: 1 })
-    .to($('.glow-yellow', root), { opacity: .45, ease: 'none', duration: .6 }, .6)
-    .to($('svg', root), { scale: .86, opacity: .0, ease: 'none', duration: .5 }, '+=.2');
+  const acc = $('[data-acc]', root)!;
+  const hud = $('.lock-hud', root)!;
+  const shown = { n: 48 };
+  gsap.set($$('.ring', root), { transformOrigin: '200px 192px' });
+  gsap.set($$('[data-corner]', root), { transformOrigin: '128px 128px' });
+  const tl = gsap.timeline({
+    scrollTrigger: { trigger: root, start: 'top top', end: 'bottom bottom', scrub: .8 },
+    defaults: { ease: 'none' },
+  });
+  // 1. Searching: wide, faint rings converge as the accuracy tightens.
+  tl.fromTo($$('.ring', root), { scale: 2.1, opacity: .08 }, { scale: 1, opacity: .55, duration: 3.5, stagger: .25, ease: 'power2.out' }, 0)
+    .fromTo(shown, { n: 48 }, { n: 5, duration: 3.5, ease: 'power2.out', onUpdate: () => { acc.textContent = `GPS ±${Math.round(shown.n)} m`; } }, 0)
+    .fromTo(hud, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .6 }, 0)
+    // 2. The pin drops onto the fix.
+    .fromTo($('[data-pin]', root), { y: -260, opacity: 0 }, { y: 0, opacity: 1, duration: 1.6, ease: 'bounce.out' }, 2.6)
+    .fromTo($('[data-shadow]', root), { scaleX: .2, opacity: 0, transformOrigin: '200px 254px' }, { scaleX: 1, opacity: .5, duration: 1.6, ease: 'bounce.out' }, 2.6)
+    // 3. The viewfinder closes: the pieces become the GeoSnap mark.
+    .fromTo($$('[data-corner]', root), { scale: 2.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 1.4, ease: 'power3.out' }, 4)
+    .to($$('.ring', root), { opacity: .18, duration: 1 }, 4.4)
+    // 4. The place appears.
+    .fromTo($('[data-coords]', root), { opacity: 0, y: 14, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, y: 0, clipPath: 'inset(0 0% 0 0)', duration: 1.2 }, 5.3)
+    .fromTo($('[data-venue]', root), { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 1 }, 5.9)
+    .fromTo($('.glow-yellow', root), { opacity: .1, scale: .7 }, { opacity: .55, scale: 1, duration: 2.4 }, 4.6)
+    .to({}, { duration: 1.4 });
+  // The readout turns green once the mark has formed.
+  ScrollTrigger.create({ trigger: root, start: 'top top', end: 'bottom bottom', onUpdate: (self) => hud.classList.toggle('locked', self.progress > .6) });
 }
 
 function kinetic() {
