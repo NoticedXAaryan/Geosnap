@@ -97,6 +97,8 @@ class AndroidUpdates(private val http: Http) {
     private suspend fun checkGitHubPreview(): Boolean {
         val body = http.getText("https://api.github.com/repos/NoticedXAaryan/Geosnap/releases?per_page=20", mapOf("Accept" to "application/vnd.github+json")) ?: return false
         val releases = runCatching { Json.parseToJsonElement(body) as JsonArray }.getOrNull() ?: return false
+        // The highest released version wins, whatever order GitHub lists releases in.
+        var best: AndroidRelease? = null
         for (r in releases) {
             val o = r.jsonObject
             // Test builds are GitHub pre-releases: only people who install them by hand get them.
@@ -108,15 +110,15 @@ class AndroidUpdates(private val http: Http) {
                 ?: assets.firstOrNull { it["name"]?.jsonPrimitive?.content == "geosnap-preview.apk" } ?: continue
             val url = asset["browser_download_url"]?.jsonPrimitive?.content ?: continue
             if (!trustedAsset(url, null)) continue
+            if (best != null && !semverNewer(version, best.versionName)) continue
             val sha = Regex("SHA-256:\\s*([A-Fa-f0-9]{64})").find(o["body"]?.jsonPrimitive?.content.orEmpty())?.groupValues?.get(1)?.lowercase()
-            update.value = if (semverNewer(version, BuildConfig.VERSION_NAME)) AndroidRelease(
+            best = AndroidRelease(
                 appId = BuildConfig.APPLICATION_ID, versionName = version, versionCode = 0, downloadUrl = url,
                 releaseUrl = o["html_url"]?.jsonPrimitive?.content ?: "https://github.com/NoticedXAaryan/Geosnap/releases",
                 sha256 = sha,
-            ) else null
-            return true
+            )
         }
-        update.value = null
+        update.value = best?.takeIf { semverNewer(it.versionName, BuildConfig.VERSION_NAME) }
         return true
     }
 

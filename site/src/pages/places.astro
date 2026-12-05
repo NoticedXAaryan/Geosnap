@@ -55,9 +55,9 @@ import Icon from '../components/Icon.astro';
           <div class="shot">
             <img src="/assets/map-taj.webp" width="360" height="360" alt="" />
             <span class="fix" aria-hidden="true"></span>
-            <Stamp title="Taj Mahal Palace, Prem J. Ramchandani Road, Mumbai 400001" coords="Lat 18.921700° Long 72.833300°" time="Dec 5, 2026, 07:42 PM GMT +05:30" />
+            <Stamp title="Taj Mahal Palace, Prem J. Ramchandani Road, Apollo Bandar, Mumbai, Mumbai City District, Maharashtra 400001" coords="Lat 18.921700° Long 72.833300°" time="Dec 5, 2026, 07:42 PM GMT +05:30" />
           </div>
-          <figcaption><span class="tag tag-good">GeoSnap</span> The hotel you're in, 9 m from the fix — with the street and PIN.</figcaption>
+          <figcaption><span class="tag tag-good">GeoSnap</span> You're inside the hotel's outline, so it's named — with street, district and PIN.</figcaption>
         </figure>
       </div>
     </div>
@@ -72,7 +72,7 @@ import Icon from '../components/Icon.astro';
       <div class="rules">
         <article class="rule" data-reveal><span class="n">Inside the circle</span><h3>Only what's around you.</h3><p>Places inside your GPS circle.</p></article>
         <article class="rule" data-reveal data-delay=".08"><span class="n">Real places only</span><h3>Never a road.</h3><p>Streets go in the address, not the name.</p></article>
-        <article class="rule" data-reveal data-delay=".16"><span class="n">Big places count</span><h3>Big places win.</h3><p>The hotel beats the shop in its lobby.</p></article>
+        <article class="rule" data-reveal data-delay=".16"><span class="n">Inside means inside</span><h3>No faking it.</h3><p>Outside the mall? You can't claim you're in it.</p></article>
       </div>
     </div>
   </section>
@@ -82,11 +82,11 @@ import Icon from '../components/Icon.astro';
       <div>
         <p class="eyebrow" data-reveal>When it guesses wrong</p>
         <h2 id="fix-title" data-reveal>Tap the name. Pick the right place.</h2>
-        <p class="lede" data-reveal>Nearby places, sorted by distance. Or type your own. Coordinates never change.</p>
-        <p class="muted" data-reveal>Next update: “I'm inside this”, with district and PIN kept.</p>
+        <p class="lede" data-reveal>Only places your GPS fix reaches can be picked. Or type your own label: the real address stays underneath.</p>
+        <p class="muted" data-reveal>Choose before you shoot, too: tap the GPS chip in the camera. Walk away and it resets.</p>
       </div>
       <div style="display:grid;place-items:center" data-reveal>
-        <div class="phone"><div class="phone-screen"><img src="/assets/app-nearby.webp" width="600" height="1333" alt="GeoSnap's place picker listing Taj Mahal Palace 9 m away, then nearby shops, with options for coordinates only or hiding the location" loading="lazy" /></div></div>
+        <div class="phone"><div class="phone-screen"><img src="/assets/app-nearby.webp" width="600" height="1333" alt="GeoSnap's Where was this? sheet: Taj Mahal Palace marked Inside with its full address, the street address, places out of reach, and options for coordinates only, hiding the location or your own label" loading="lazy" /></div></div>
       </div>
     </div>
   </section>

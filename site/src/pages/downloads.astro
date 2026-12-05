@@ -63,7 +63,7 @@ const schema = latest ? [{
     <div class="wrap">
       <h2 id="channels-title" class="sr-only">Which version should I pick?</h2>
       <div class="channels">
-        <div class="channel" data-reveal><Icon name="download" class="hl" /><h3>Download once</h3><p>About 5 MB. Android 8 and up.</p></div>
+        <div class="channel" data-reveal><Icon name="download" class="hl" /><h3>Download once</h3><p>{latest?.apk ? formatSize(latest.apk.size) : "A few MB"}. Android 8 and up.</p></div>
         <div class="channel" data-reveal data-delay=".06"><Icon name="update" class="hl" /><h3>Updates itself</h3><p>GeoSnap tells you when a new version is ready.</p></div>
         <div class="channel" data-reveal data-delay=".12"><Icon name="lock" class="hl" /><h3>Verified</h3><p>Every version lists its SHA-256 checksum.</p></div>
       </div>

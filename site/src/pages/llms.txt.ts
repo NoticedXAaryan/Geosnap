@@ -15,7 +15,7 @@ Licence: MIT. Source: https://github.com/NoticedXAaryan/Geosnap
 ${latest ? `Latest version: ${latest.version}, released ${latest.date.slice(0, 10)}. APK: ${latest.apk?.url ?? `${base}/downloads/`}` : ''}
 
 ## Key facts
-- Place names: GeoSnap picks the nearest real venue inside the GPS accuracy circle (OpenStreetMap via Photon, or Google Places in builds configured with a key). Roads and districts are never used as the name. Users can tap a photo's name to choose from nearby places.
+- Place names: GeoSnap names the real venue the GPS fix reaches, using building outlines to tell inside from outside (OpenStreetMap via Photon, or Google Places in builds configured with a key). Roads are never used as the name. Stamps carry the full address: street, area, city, district and PIN. Users can choose a different place before or after shooting, but only places their GPS fix reaches; a custom label always keeps the measured address underneath.
 - Camera: tap to focus, drag for brightness, hold to lock, swipe for video, double-tap for the front camera, lens-aware zoom. Photos and videos follow the phone's orientation, and the stamp moves with it.
 - Video: clear recording indicator, pause and resume, steady 30 fps.
 - Stamp: six styles, custom logo, toggles for address, mini map, coordinates, time, temperature, sky, wind and humidity.
