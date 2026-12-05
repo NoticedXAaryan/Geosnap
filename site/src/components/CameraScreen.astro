@@ -1,0 +1,22 @@
+---
+// The app's camera screen, rebuilt from its real layout so the stamp can carry a live clock.
+import Stamp from './Stamp.astro';
+---
+<div class="cam" aria-label="GeoSnap camera screen with a stamp on the viewfinder">
+  <div class="cam-top"><span class="cam-chip"><i></i>GPS ±5 m</span></div>
+  <div class="cam-view">
+    <img src="/assets/photo-meadow-sm.webp" width="560" height="699" alt="Windblown orange wildflowers on a coastal bluff above the sea" />
+    <Stamp
+      map="/assets/map-bigsur.webp"
+      title="Garrapata State Park, Big Sur"
+      coords="Lat 36.467700° Long -121.922000°"
+      time="Dec 5, 2026, 05:12 PM"
+      weather={{ wind: '14 km/h', humidity: '71%', temp: '16°C' }}
+    />
+  </div>
+  <div class="cam-bottom">
+    <div class="cam-zoom"><span>.5</span><span class="on">1×</span><span>2</span><span>5</span></div>
+    <div class="cam-modes"><span class="on">PHOTO</span><span>VIDEO</span></div>
+    <div class="cam-shutter"></div>
+  </div>
+</div>

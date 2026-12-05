@@ -1,0 +1,6 @@
+---
+// "· · ·" divider: a short row of dots that ripple, used between sections.
+interface Props { class?: string }
+const { class: cls = '' } = Astro.props;
+---
+<div class={`dots ${cls}`} aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>

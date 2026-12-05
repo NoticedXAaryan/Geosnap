@@ -202,7 +202,8 @@ class StampRenderer(context: Context) {
         val logoBox = 40f * s
         val logoW = logoBmp?.let { min(logoBox * it.width / it.height.toFloat(), logoBox * 2.2f) + 8f * s } ?: 0f
         val inner = (panelRight - panelLeft - padH * 2 - logoW).toInt()
-        val addr = layout(content.title, text(label, 11f * s, Color.WHITE), inner, 2, 14f * s)
+        // Three lines: full addresses (street, area, city, district, PIN) need the room.
+        val addr = layout(content.title, text(label, 11f * s, Color.WHITE), inner, 3, 14f * s)
         val metaPaint = text(meta, 8.6f * s, 0xE0FFFFFF.toInt())
         val metaLines = listOfNotNull(coords, time).map { layout(it, metaPaint, inner, 1, 12f * s) }
         val weather = content.weather

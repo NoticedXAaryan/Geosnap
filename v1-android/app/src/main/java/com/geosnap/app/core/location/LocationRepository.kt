@@ -79,6 +79,28 @@ class LocationRepository(private val context: Context, private val scope: Corout
     }
     private var receiverRegistered = false
 
+    /**
+     * A place chosen in the camera before shooting. It applies to new photos only while the live fix
+     * still reaches it, and clears itself when you walk away — so it can't be used to fake a place.
+     */
+    data class PinnedPlace(val venue: com.geosnap.app.core.geo.Venue?, val place: ResolvedPlace, val anchorLat: Double, val anchorLon: Double)
+    private val _pinned = MutableStateFlow<PinnedPlace?>(null)
+    val pinned: StateFlow<PinnedPlace?> = _pinned.asStateFlow()
+    fun pin(p: PinnedPlace?) { _pinned.value = p }
+
+    /** The pinned place for this fix, or null when the fix no longer reaches it. */
+    fun pinnedFor(fix: LocationFix?): ResolvedPlace? {
+        val pp = _pinned.value ?: return null
+        val f = fix ?: return null
+        val ok = if (pp.venue != null) com.geosnap.app.core.geo.VenuePick.reachable(pp.venue, f.latitude, f.longitude, f.accuracy)
+        else com.geosnap.app.core.logic.Geo.haversineMeters(pp.anchorLat, pp.anchorLon, f.latitude, f.longitude) <= 60.0
+        if (!ok) return null
+        return pp.place.copy(
+            forLatitude = f.latitude, forLongitude = f.longitude,
+            venueDistanceM = pp.venue?.let { com.geosnap.app.core.geo.VenuePick.gap(it, f.latitude, f.longitude) },
+        )
+    }
+
     private val watchers = mutableSetOf<String>()
     private var watching = false
     var onlineLookup = true
@@ -141,6 +163,7 @@ class LocationRepository(private val context: Context, private val scope: Corout
         if (!keepFix) {
             _fix.value = null
             _place.value = null
+            _pinned.value = null
             if (receiverRegistered) { runCatching { context.unregisterReceiver(providersReceiver) }; receiverRegistered = false }
         }
         fused.removeLocationUpdates(callback)
@@ -170,6 +193,8 @@ class LocationRepository(private val context: Context, private val scope: Corout
         if (!watching || !FixRules.isBetterFix(_fix.value, next)) return
         _fix.value = next
         _error.value = null
+        // Walked out of reach of the place chosen in the camera: drop it.
+        if (_pinned.value != null && pinnedFor(next) == null) _pinned.value = null
         // Drop a place looked up for somewhere else.
         if (!FixRules.placeMatchesFix(_place.value, next)) _place.value = null
         val now = System.currentTimeMillis()

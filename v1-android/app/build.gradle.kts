@@ -24,7 +24,7 @@ android {
 
     defaultConfig {
         applicationId = if (previewBuild) "com.geosnap.app.preview" else "com.geosnap.app"
-        manifestPlaceholders["geosnapAppLabel"] = if (previewBuild) "GeoSnap Preview" else "GeoSnap"
+        manifestPlaceholders["geosnapAppLabel"] = "GeoSnap"
         minSdk = 26
         targetSdk = 36
         // v0 (Expo) shipped versionCode 2; v1 starts above it so it installs as an upgrade.
@@ -36,7 +36,8 @@ android {
         val mapsKey = System.getenv("GOOGLE_MAPS_ANDROID_API_KEY")?.trim().orEmpty().ifBlank { local.getProperty("maps.apiKey", "").trim() }
         manifestPlaceholders["mapsApiKey"] = mapsKey
         buildConfigField("String", "MAPS_API_KEY", JsonOutput.toJson(mapsKey))
-        buildConfigField("String", "SUPPORT_UPI", JsonOutput.toJson(if (previewBuild) "" else System.getenv("GEOSNAP_SUPPORT_UPI") ?: local.getProperty("support.upi", "")))
+        // Support goes through a hosted payment page (e.g. Razorpay Payment Page), so no UPI ID ships inside the app.
+        buildConfigField("String", "SUPPORT_URL", JsonOutput.toJson(System.getenv("GEOSNAP_SUPPORT_URL") ?: local.getProperty("support.url", "")))
     }
 
     signingConfigs {
@@ -54,12 +55,28 @@ android {
         }
     }
 
+    signingConfigs {
+        // Preview builds must keep one certificate so testers upgrade in place. CI passes that keystore
+        // (GEOSNAP_PREVIEW_KEYSTORE); locally the machine's debug key is used, as for Preview 1.0 and 1.1.
+        create("preview") {
+            val store = System.getenv("GEOSNAP_PREVIEW_KEYSTORE")
+            if (store != null && file(store).exists()) {
+                storeFile = file(store)
+                storePassword = System.getenv("GEOSNAP_PREVIEW_STORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("GEOSNAP_PREVIEW_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("GEOSNAP_PREVIEW_KEY_PASSWORD") ?: "android"
+            } else {
+                initWith(getByName("debug"))
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName(if (previewBuild) "debug" else "release")
+            signingConfig = signingConfigs.getByName(if (previewBuild) "preview" else "release")
         }
     }
 

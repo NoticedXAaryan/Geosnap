@@ -2,6 +2,7 @@ package com.geosnap.app.core.geo
 
 import com.geosnap.app.core.logic.Geo
 import kotlinx.serialization.json.Json
+import com.geosnap.app.core.model.AddressParts
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -51,9 +52,22 @@ object OsmVenues {
                 val lon = c[0].jsonPrimitive.double
                 val lat = c[1].jsonPrimitive.double
                 val street = listOfNotNull(str("housenumber"), str("street")).joinToString(" ").ifEmpty { null }
-                Venue(name, street, lat, lon, typesOf(str("osm_key"), str("osm_value")), Geo.haversineMeters(latitude, longitude, lat, lon))
+                val parts = AddressParts(
+                    street = street, area = str("locality") ?: str("district"), city = str("city") ?: str("county"),
+                    district = str("county"), state = str("state"), postcode = str("postcode"), country = str("country"),
+                )
+                // Photon "extent" is [west, north, east, south] for ways and relations: the footprint.
+                val bbox = (p["extent"] as? JsonArray)?.takeIf { it.size == 4 }?.map { it.jsonPrimitive.double }?.let { e ->
+                    doubleArrayOf(minOf(e[1], e[3]), minOf(e[0], e[2]), maxOf(e[1], e[3]), maxOf(e[0], e[2]))
+                }
+                val v = Venue(name, street, lat, lon, typesOf(str("osm_key"), str("osm_value")), parts = parts, bbox = bbox)
+                v.copy(distanceM = VenuePick.gap(v, latitude, longitude))
             }.getOrNull()
-        }.distinctBy { it.name.lowercase().removePrefix("the ") }.sortedBy { it.distanceM }
+        }
+            // The same name often comes back twice (e.g. the hotel and its landuse area): keep the venue.
+            .sortedWith(compareBy({ !VenuePick.isVenue(it) }, { it.distanceM }))
+            .distinctBy { it.name.lowercase().removePrefix("the ") }
+            .sortedBy { it.distanceM }
     }
 
     suspend fun nearby(http: Http, latitude: Double, longitude: Double, accuracyM: Double?): List<Venue> {

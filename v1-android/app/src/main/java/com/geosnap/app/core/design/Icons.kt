@@ -96,6 +96,18 @@ object Icons {
     val water = GeoIcon(g(0xF62F), g(0xF62F))
     val wind = GeoIcon(g(0xF590), g(0xF590))
     val thermometer = GeoIcon(g(0xF5CF), g(0xF5CF))
+    val download = GeoIcon(g(0xF2BA), g(0xF2B9))
+    val cloudDownload = GeoIcon(g(0xF258), g(0xF257))
+    val document = GeoIcon(g(0xF2B4), g(0xF2B3))
+    val help = GeoIcon(g(0xF37E), g(0xF37D))
+    val heartFilled = GeoIcon(g(0xF377), g(0xF36A))
+    val shield = GeoIcon(g(0xF579), g(0xF578))
+    val phone = GeoIcon(g(0xF4B5), g(0xF4B4))
+    val github = GeoIcon(g(0xF3F3), g(0xF3F3))
+    val folder = GeoIcon(g(0xF329), g(0xF325))
+    val moon = GeoIcon(g(0xF461), g(0xF461))
+    val hand = GeoIcon(g(0xF35C), g(0xF35C))
+    val upgrade = GeoIcon(g(0xF147), g(0xF146))
 }
 
 @Composable

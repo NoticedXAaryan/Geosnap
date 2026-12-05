@@ -1,5 +1,7 @@
 package com.geosnap.app.core.logic
 
+import com.geosnap.app.core.model.AddressParts
+
 import com.geosnap.app.core.model.PlaceSource
 import com.geosnap.app.core.model.ResolvedPlace
 import kotlinx.serialization.json.JsonElement
@@ -37,19 +39,18 @@ object GeocodeParse {
         val display = str(o, "display_name")?.takeIf { it.isNotEmpty() } ?: return null
         val a = o["address"] as? JsonObject
         fun pick(vararg ks: String) = ks.firstNotNullOfOrNull { str(a, it) }
-        val city = pick("city", "town", "village", "hamlet", "county")
+        val city = pick("city", "town", "village", "hamlet")
         val area = pick("neighbourhood", "suburb", "quarter", "city_district")
+        val district = pick("state_district", "county")
         val street = pick("road", "pedestrian")
         // When OSM resolved to a named feature (hotel, shop, building), name it rather than the road outside.
         val category = str(o, "category")
         val venue = str(o, "name")?.takeIf { it.isNotBlank() && category !in setOf("highway", "place", "boundary", "landuse") && it != street }
         val label = (if (venue != null) joinLabel(venue, city ?: area) else joinLabel(street ?: area, city ?: str(a, "state"))).ifEmpty { firstTwo(display) }
-        // Stamp-friendly address: venue, street, area, city PIN. The full postal string (district, state,
-        // country) wraps and truncates on photos.
         val streetLine = listOfNotNull(str(a, "house_number"), street).joinToString(" ").ifEmpty { null }
-        val cityLine = listOfNotNull(city, str(a, "postcode")).joinToString(" ").ifEmpty { null }
-        val short = listOfNotNull(venue, streetLine, area, cityLine).distinct().joinToString(", ").ifEmpty { display }
-        return ResolvedPlace(label, short, city, str(a, "state"), str(a, "country"), PlaceSource.Nominatim, now.toString(), latitude, longitude)
+        val parts = AddressParts(street = streetLine, area = area, city = city ?: district, district = district, state = str(a, "state"), postcode = str(a, "postcode"), country = str(a, "country"))
+        val full = AddressFormat.full(venue, parts).ifEmpty { display }
+        return ResolvedPlace(label, full, parts.city, parts.state, parts.country, PlaceSource.Nominatim, now.toString(), latitude, longitude, parts = parts, venue = venue)
     }
 
     /** Fields of android.location.Address that v0's device parser used. */
@@ -62,6 +63,7 @@ object GeocodeParse {
         val region: String? = null,
         val country: String? = null,
         val formattedAddress: String? = null,
+        val postcode: String? = null,
     )
 
     fun parseDevice(p: DeviceAddress?, latitude: Double, longitude: Double, now: Instant = Instant.now()): ResolvedPlace? {
@@ -69,7 +71,8 @@ object GeocodeParse {
         val city = p.city ?: p.subregion
         val label = joinLabel(p.street ?: p.district ?: p.name, city ?: p.region)
         if (label.isEmpty()) return null
-        val address = p.formattedAddress ?: listOf(p.name, p.street, p.district, p.city, p.region, p.country).filterNot { it.isNullOrEmpty() }.joinToString(", ")
-        return ResolvedPlace(label, address, city, p.region, p.country, PlaceSource.Device, now.toString(), latitude, longitude)
+        val parts = AddressParts(street = p.street, area = p.district, city = city, district = p.subregion, state = p.region, postcode = p.postcode, country = p.country)
+        val address = AddressFormat.full(null, parts).ifEmpty { p.formattedAddress ?: label }
+        return ResolvedPlace(label, address, city, p.region, p.country, PlaceSource.Device, now.toString(), latitude, longitude, parts = parts)
     }
 }

@@ -1,0 +1,168 @@
+---
+import Base from '../layouts/Base.astro';
+import CameraScreen from '../components/CameraScreen.astro';
+import Contours from '../components/Contours.astro';
+import Icon from '../components/Icon.astro';
+import DotField from '../components/DotField.astro';
+import Dots from '../components/Dots.astro';
+---
+<Base
+  title="GeoSnap — a camera for the places you go"
+  description="Free, ad-free Android camera that stamps every photo with the real place you're in, the GPS fix and the time. Originals stay on your phone."
+  page="home"
+  preloader
+>
+  <!-- Hero: wordmark, contour field and a tilted phone that straightens as you scroll. -->
+  <section class="hero" data-hero aria-labelledby="hero-title">
+    <div class="hero-stage">
+      <div class="glow glow-yellow" aria-hidden="true"></div>
+      <Contours rings={15} />
+      <div class="hero-word" data-hero-word>
+        <h1 id="hero-title"><img src="/assets/brand/wordmark-paper.svg" width="590" height="126" alt="GeoSnap" /></h1>
+        <p>A camera for the places you go.</p>
+      </div>
+      <div class="hero-phone">
+        <div class="phone" data-hero-phone>
+          <div class="phone-screen"><CameraScreen /></div>
+        </div>
+      </div>
+      <div class="hero-card glass" data-hero-card>
+        <div><strong>Free for Android</strong><span data-release-meta>Android 8.0+</span></div>
+        <a class="btn btn-paper btn-sm" href="/download/" data-download>Download</a>
+      </div>
+      <div class="hero-hint" data-hero-hint aria-hidden="true"><i></i>Scroll</div>
+    </div>
+  </section>
+
+  <!-- Between the hero and the GPS lock: a ripple of dots, like a signal being searched for. -->
+  <section class="signal" aria-hidden="true">
+    <DotField variant="wave" />
+    <p class="signal-label"><i></i>Looking for a signal…</p>
+  </section>
+
+  <!-- GPS lock: rings converge, the pin drops, the viewfinder closes into the GeoSnap mark, the place appears. -->
+  <section class="interlude" data-interlude aria-label="How GeoSnap locks onto a place">
+    <div class="interlude-stage">
+      <div class="glow glow-yellow" aria-hidden="true"></div>
+      <p class="lock-hud" aria-hidden="true"><i></i><span data-acc>Finding you…</span></p>
+      <svg class="lock" viewBox="0 0 400 400" aria-hidden="true">
+        <g data-rings>
+          <circle cx="200" cy="192" r="176" class="ring dash" />
+          <circle cx="200" cy="192" r="132" class="ring" />
+          <circle cx="200" cy="192" r="92" class="ring" />
+        </g>
+        <ellipse data-shadow cx="200" cy="254" rx="30" ry="7" class="shadow" />
+        <g transform="translate(72 64)">
+          <path data-pin class="pin" fill-rule="evenodd" d="M128 51C96.5 51 73 74.9 73 105.1C73 132 94.6 154.1 119.8 182.2C124.2 187.2 131.8 187.2 136.2 182.2C161.4 154.1 183 132 183 105.1C183 74.9 159.5 51 128 51ZM128 81A24 24 0 1 0 128 129A24 24 0 1 0 128 81Z" />
+          <path data-corner class="corner" d="M73 41H60A32 32 0 0 0 28 73V87" />
+          <path data-corner class="corner" d="M183 215H196A32 32 0 0 0 228 183V169" />
+        </g>
+      </svg>
+      <div class="lock-readout">
+        <p class="lock-coords" data-coords>18.921700° N · 72.833300° E</p>
+        <p class="lock-venue" data-venue>Taj Mahal Palace, Mumbai</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="statement" aria-labelledby="statement-title">
+    <div class="wrap">
+      <h2 class="kinetic" id="statement-title" data-kinetic>
+        Every photo knows <span class="chip"><img src="/assets/brand/mark-ink.svg" width="20" height="20" alt="" /></span> <span class="serif">where</span> it was taken.
+      </h2>
+      <Dots class="statement-dots" />
+      <p class="blurline" data-blur>
+        GeoSnap saves the original first, then stamps a copy with the place you're actually standing in, the GPS fix and how accurate it was, and the time with its time zone. Offline, without an account, without ads.
+      </p>
+    </div>
+  </section>
+
+  <!-- How a day with GeoSnap goes, with the phone following along. -->
+  <section class="steps" aria-labelledby="steps-title">
+    <div class="wrap steps-grid">
+      <div>
+        <h2 id="steps-title" class="sr-only">How GeoSnap works</h2>
+        <article class="step" data-step>
+          <p class="eyebrow">Shoot</p>
+          <h3>Tap the shutter. That's it.</h3>
+          <p>The GPS fix is frozen the moment you shoot, with its accuracy. The untouched original is saved first; the stamped copy follows a second later.</p>
+        </article>
+        <article class="step" data-step>
+          <p class="eyebrow">Name</p>
+          <h3>The real place, not the road outside.</h3>
+          <p>GeoSnap names the venue inside your GPS circle. Wrong guess? Tap the name and pick from places nearby, sorted by distance.</p>
+        </article>
+        <article class="step" data-step>
+          <p class="eyebrow">Find</p>
+          <h3>Every shot, by day, trip and place.</h3>
+          <p>Photos group themselves by day and trip. Places puts every pin on a map you can zoom and search.</p>
+        </article>
+        <article class="step" data-step>
+          <p class="eyebrow">Send</p>
+          <h3>Hand it over in one tap.</h3>
+          <p>Share a stamped photo, a CSV of every fix, or a ZIP of originals with a checksum for each file.</p>
+        </article>
+      </div>
+      <div class="steps-phone" aria-hidden="true">
+        <div class="glow glow-yellow"></div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="screen on" data-screen><CameraScreen /></div>
+            <div class="screen" data-screen><img src="/assets/app-nearby.webp" width="600" height="1333" alt="" loading="lazy" /></div>
+            <div class="screen" data-screen><img src="/assets/app-gallery.webp" width="600" height="1333" alt="" loading="lazy" /></div>
+            <div class="screen" data-screen><img src="/assets/app-places.webp" width="600" height="1333" alt="" loading="lazy" /></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="explore" aria-labelledby="explore-title">
+    <div class="wrap">
+      <Dots />
+      <p class="eyebrow" data-reveal>Go deeper</p>
+      <h2 id="explore-title" data-reveal>Built around one idea: the place is part of the photo.</h2>
+      <div class="explore-grid">
+        <a class="card solid" href="/places/" data-reveal>
+          <span class="go"><Icon name="arrow" /></span>
+          <h3>Place names</h3>
+          <p>How GeoSnap picks the hotel over the street — and how you can try it in your browser.</p>
+        </a>
+        <a class="card" href="/features/" data-reveal data-delay=".08">
+          <img src="/assets/photo-ridge.webp" width="1250" height="1250" alt="" loading="lazy" />
+          <span class="go"><Icon name="arrow" /></span>
+          <h3>Features</h3>
+          <p>Real camera controls, clear video, landscape stamps, your logo, work exports.</p>
+        </a>
+        <a class="card" href="/privacy/" data-reveal data-delay=".16">
+          <img src="/assets/photo-meadow.webp" width="1120" height="1399" alt="" loading="lazy" />
+          <span class="go"><Icon name="arrow" /></span>
+          <h3>Privacy</h3>
+          <p>No account, no ads. Exactly what leaves your phone, and when.</p>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="band-photo" aria-labelledby="band-title">
+    <img class="bg" src="/assets/photo-ridge.webp" width="1250" height="1250" alt="Two hikers crossing an ochre volcanic plateau under a pale sky" loading="lazy" data-parallax />
+    <img class="mark" src="/assets/brand/mark-paper.svg" width="256" height="256" alt="" />
+    <div class="wrap">
+      <p class="eyebrow">For walks, trips and site visits</p>
+      <h2 id="band-title" data-reveal>Look up. GeoSnap will remember.</h2>
+    </div>
+  </section>
+
+  <section class="final" aria-labelledby="final-title">
+    <DotField variant="mesh" class="final-field" />
+    <div class="wrap">
+      <h2 id="final-title" data-reveal>Your next photo knows where it was taken.</h2>
+      <p class="lede" data-reveal>Free for Android 8 and up. No account, no ads, no subscriptions.</p>
+      <div class="row" data-reveal>
+        <a class="btn btn-yellow" href="/download/" data-download><Icon name="download" /><span data-download-label>Download for Android</span></a>
+        <a class="btn btn-glass" href="/help/#install">How to install</a>
+      </div>
+      <p class="release-meta" data-release-meta>Android 8.0+</p>
+    </div>
+  </section>
+</Base>
