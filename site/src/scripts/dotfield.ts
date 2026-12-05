@@ -16,7 +16,8 @@ function mix(t: number): [number, number, number] {
 
 function setup(canvas: HTMLCanvasElement, reduced: boolean) {
   const variant = (canvas.dataset.dotfield as Variant) || 'mesh';
-  const gap = Number(canvas.dataset.gap ?? (variant === 'wave' ? 13 : 11));
+  const narrow = window.innerWidth < 700;
+  const gap = Number(canvas.dataset.gap || (variant === 'wave' ? (narrow ? 9 : 13) : (narrow ? 9 : 11)));
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   let w = 0, h = 0, dpr = 1, raf = 0, visible = false;

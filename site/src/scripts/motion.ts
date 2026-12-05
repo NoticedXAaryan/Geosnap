@@ -88,8 +88,7 @@ function hero() {
     .to('[data-hero] .contours', { scale: 1.35, opacity: .35, ease: 'none' }, 0)
     .to('[data-hero-card], [data-hero-hint]', { opacity: 0, y: 20, ease: 'none', duration: .25 }, 0)
     // Leave before the stage scrolls away, so nothing is cut off at its edge.
-    .to($('.hero-phone', root), { opacity: 0, y: () => -window.innerHeight * 0.08, ease: 'none', duration: .22 }, .78)
-    .to($('.contours', root), { opacity: 0, ease: 'none', duration: .22 }, .78);
+    .to([$('.hero-phone', root), $('.contours', root), $('.glow', root)], { opacity: 0, ease: 'none', duration: .25 }, .66);
 }
 
 function interlude() {
@@ -105,11 +104,11 @@ function interlude() {
     defaults: { ease: 'none' },
   });
   // 1. Searching: wide, faint rings converge as the accuracy tightens.
-  tl.fromTo($$('.ring', root), { scale: 2.1, opacity: .08 }, { scale: 1, opacity: .55, duration: 3.5, stagger: .25, ease: 'power2.out' }, 0)
+  tl.fromTo($$('.ring', root), { scale: 1.55, opacity: .3 }, { scale: 1, opacity: .6, duration: 3.5, stagger: .25, ease: 'power2.out' }, 0)
     .fromTo(shown, { n: 48 }, { n: 5, duration: 3.5, ease: 'power2.out', onUpdate: () => { acc.textContent = `GPS ±${Math.round(shown.n)} m`; } }, 0)
-    .fromTo(hud, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .6 }, 0)
+    .fromTo(hud, { opacity: 1 }, { opacity: 1, duration: .1 }, 0)
     // 2. The pin drops onto the fix.
-    .fromTo($('[data-pin]', root), { y: -260, opacity: 0 }, { y: 0, opacity: 1, duration: 1.6, ease: 'bounce.out' }, 2.6)
+    .fromTo($('[data-pin]', root), { y: -90, opacity: 0 }, { y: 0, opacity: 1, duration: 1.6, ease: 'bounce.out' }, 2.6)
     .fromTo($('[data-shadow]', root), { scaleX: .2, opacity: 0, transformOrigin: '200px 254px' }, { scaleX: 1, opacity: .5, duration: 1.6, ease: 'bounce.out' }, 2.6)
     // 3. The viewfinder closes: the pieces become the GeoSnap mark.
     .fromTo($$('[data-corner]', root), { scale: 2.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 1.4, ease: 'power3.out' }, 4)

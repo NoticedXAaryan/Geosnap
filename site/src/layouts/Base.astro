@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { getLatest } from '../lib/releases';
+import Icon from '../components/Icon.astro';
 
 interface Props {
   title: string;
@@ -113,6 +114,14 @@ const graph = { '@context': 'https://schema.org', '@graph': [org, website, app, 
     <main id="main">
       <slot />
     </main>
+
+    {page !== 'download' && page !== 'downloads' && (
+      <a class="mobile-get" href="/download/" data-download>
+        <img src="/assets/brand/mark-ink.svg" width="22" height="22" alt="" />
+        <span><strong>Download for Android</strong><small data-release-meta>{latest ? `Version ${latest.version} · Android 8.0+` : 'Android 8.0+'}</small></span>
+        <Icon name="download" />
+      </a>
+    )}
 
     <footer class="foot">
       <div class="wrap">
