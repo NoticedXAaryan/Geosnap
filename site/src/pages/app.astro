@@ -21,6 +21,14 @@ import '@fontsource/space-mono/latin-400.css';
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
+    <section class="desk" data-desk hidden>
+      <img src="/assets/brand/app-icon-192.png" width="72" height="72" alt="" />
+      <h1>GeoSnap runs on your phone</h1>
+      <p>The camera, GPS and stamp are made for phones. Scan this with your phone's camera: iPhone opens the web app, Android downloads the app.</p>
+      <img class="qr" src="/assets/qr-download.svg" width="220" height="220" alt="QR code for geospace.aaaryan.space/download" />
+      <a href="/">Back to the website</a>
+    </section>
+
     <main class="cam">
       <header class="top">
         <a class="round" href="/" aria-label="Close camera">
@@ -71,7 +79,14 @@ import '@fontsource/space-mono/latin-400.css';
 
     <script>
       import { initWebCam } from '../scripts/webcam';
-      initWebCam();
+      // Phones and tablets only: on a computer, show how to open it on a phone instead.
+      const ua = navigator.userAgent;
+      const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (mobile) initWebCam();
+      else {
+        document.querySelector<HTMLElement>('.cam')!.hidden = true;
+        document.querySelector<HTMLElement>('[data-desk]')!.hidden = false;
+      }
     </script>
 
     <style is:global>
@@ -79,6 +94,13 @@ import '@fontsource/space-mono/latin-400.css';
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: 'Manrope Variable', system-ui, sans-serif; overscroll-behavior: none; }
       button, a { font: inherit; color: inherit; }
+      [hidden] { display: none !important; }
+      .desk { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 2rem; text-align: center; background: #171914; }
+      .desk h1 { margin: .4rem 0 0; font-family: 'Sora Variable', system-ui, sans-serif; font-size: clamp(1.8rem, 4vw, 2.6rem); }
+      .desk p { max-width: 30rem; margin: 0; color: #bec6b5; line-height: 1.5; }
+      .desk .qr { background: #fffdf4; border-radius: 20px; padding: 14px; width: 220px; height: 220px; }
+      .desk img:first-child { border-radius: 18px; }
+      .desk a { color: #ffe33b; font-weight: 700; }
       .cam { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
       .top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .6rem .9rem; }
       .round { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); text-decoration: none; cursor: pointer; }
