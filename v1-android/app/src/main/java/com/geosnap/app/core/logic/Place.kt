@@ -38,8 +38,13 @@ private fun isPrecise(fix: LocationFix?, fresh: Boolean) =
 fun describePlace(c: PlaceInput): PlaceDisplay {
     val (fix, fixStatus, place, override) = c
     if (override?.kind == PlaceOverride.HIDDEN) return PlaceDisplay(PlaceKind.Hidden, "Location hidden", "", false)
+    // A venue or street the user chose; both were checked against the GPS fix when chosen.
+    if ((override?.kind == PlaceOverride.VENUE || override?.kind == PlaceOverride.STREET) && override.place != null && fix != null) {
+        return PlaceDisplay(PlaceKind.Matched, override.place.label, override.place.address, true)
+    }
     if (override?.kind == PlaceOverride.CUSTOM) {
-        return PlaceDisplay(PlaceKind.Edited, override.label.orEmpty(), fix?.latLng() ?: "", true)
+        // The user's own words. The measured address stays underneath so a label can't pass for a verified place.
+        return PlaceDisplay(PlaceKind.Edited, override.label.orEmpty(), place?.address ?: fix?.latLng() ?: "", true)
     }
     if (fix == null) {
         val why = if (fixStatus == FixStatus.Denied) "Location permission was off" else "No GPS fix at capture time"

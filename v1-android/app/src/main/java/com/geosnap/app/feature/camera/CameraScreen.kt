@@ -91,6 +91,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -173,6 +174,7 @@ import kotlin.math.roundToInt
 
 private val TOP_H = 118.dp
 private val BOTTOM_H = 236.dp
+private val BOTTOM_H_COMPACT = 180.dp
 
 private fun dotColor(s: ChipStatus) = when (s) {
     ChipStatus.Ready -> Brand.Fern
@@ -219,13 +221,20 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     val captures by app.captures.captures.collectAsStateWithLifecycle()
     val permission by app.location.permission.collectAsStateWithLifecycle()
     val fix by app.location.fix.collectAsStateWithLifecycle()
-    val place by app.location.place.collectAsStateWithLifecycle()
+    val livePlace by app.location.place.collectAsStateWithLifecycle()
+    val pinned by app.location.pinned.collectAsStateWithLifecycle()
+    var placeSheet by remember { mutableStateOf(false) }
+    val fixNow by app.location.fix.collectAsStateWithLifecycle()
+    @Suppress("UNUSED_VARIABLE") val pinTick = pinned
+    val place = app.location.pinnedFor(fixNow) ?: livePlace
     val locError by app.location.error.collectAsStateWithLifecycle()
     val refreshing by app.location.refreshing.collectAsStateWithLifecycle()
     val engine = remember { CameraEngine(context) }
     val caps by engine.caps.collectAsStateWithLifecycle()
     val zoom by engine.zoom.collectAsStateWithLifecycle()
     val ready by engine.ready.collectAsStateWithLifecycle()
+    // "Tap the red button" shows briefly on entering video, then the location chip returns.
+    var videoHint by remember { mutableStateOf(false) }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER; implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
 
     var mode by remember { mutableStateOf(if (p.defaultMode == CaptureMode.Video) CamMode.Video else CamMode.Photo) }
@@ -279,7 +288,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                 locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             !servicesOn -> turnOnLocation()
             !precise -> locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            else -> { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); app.location.refresh() }
+            else -> { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); placeSheet = true }
         }
     }
     // Location switched off on the phone: offer the one-tap "turn on" dialog once per camera session.
@@ -331,6 +340,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     LaunchedEffect(Unit) { app.saver.saved.collect { savedPulse++ } }
     LaunchedEffect(error) { if (error != null) { delay(4500); error = null } }
+    LaunchedEffect(mode) { videoHint = mode == CamMode.Video; if (videoHint) { delay(3000); videoHint = false } }
 
     val aspect = when {
         mode == CamMode.Video -> CameraAspect.Wide
@@ -451,7 +461,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         }
     }
 
-    val chip = buildCameraChip(permission, fix, place, locError, p.units, now, servicesOn, precise)
+    val chip = buildCameraChip(permission, fix, place, locError, p.units, now, servicesOn, precise).let { c -> if (pinned != null && app.location.pinnedFor(fix) != null) c.copy(status = ChipStatus.Ready, label = "Here: ${pinned!!.place.venue ?: pinned!!.place.label}") else c }
     val stamp = remember(fix, place, permission, now / 1000, p) {
         val snap = snapshotAtShutter(fix, place, permission)
         buildStamp(StampInput(snap.fix, snap.fixStatus, snap.place, null, snap.capturedAt, snap.tzOffsetMinutes), StampOptions.from(p))
@@ -471,11 +481,16 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(CameraColors.bg).testTag("camera-screen")) {
         val W = maxWidth
         val H = maxHeight
+        // Video (9:16) is tall: the zoom buttons share the Photo/Video row and the idle caption goes, so the
+        // controls take less height and the frame grows wider. Nothing ever sits on top of the frame.
+        val compactBottom = mode == CamMode.Video && !recording
         val topH = insetsTop + TOP_H
-        val bottomH = BOTTOM_H + insetsBottom
+        val bottomH = (if (compactBottom) BOTTOM_H_COMPACT else BOTTOM_H) + insetsBottom
         val free = H - topH - bottomH
         val fitW = minOf(W - 16.dp, free / ratio)
-        val fullBleed = fitW < W * 0.8f
+        // Always fit the whole frame between the top bar and the controls, so nothing (stamp, chip,
+        // buttons) overlaps what will be recorded. 9:16 video becomes narrower instead of edge-to-edge.
+        val fullBleed = false
         val vfW = if (fullBleed) W else fitW
         val vfH = if (fullBleed) minOf(W * ratio, H) else vfW * ratio
         val vfTop = if (fullBleed) maxOf(0.dp, (H - vfH) / 2) else topH + maxOf(0.dp, (free - vfH) / 2)
@@ -604,7 +619,8 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
 
         // Top: status row + quick settings; the chevron opens the pro panel.
         Column(
-            Modifier.fillMaxWidth().then(if (fullBleed) Modifier.background(CameraColors.scrim) else Modifier).padding(top = insetsTop + 8.dp).padding(horizontal = Space.md),
+            Modifier.fillMaxWidth()
+                .padding(top = insetsTop + 8.dp).padding(horizontal = Space.md),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -613,7 +629,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                     when {
                         recording && busy -> Text("Saving video…", color = Color.White, style = Geo.t.label.copy(fontSize = 15.sp))
                         recording -> RecPill(recordedMs, recPaused)
-                        mode == CamMode.Video -> Text(
+                        mode == CamMode.Video && videoHint -> Text(
                             "VIDEO · Tap the red button to record",
                             style = Geo.t.label.copy(fontSize = 13.sp, color = Color.White),
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x99B3261E)).padding(horizontal = 12.dp, vertical = 7.dp).testTag("video-hint"),
@@ -680,8 +696,13 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
         ) {
-            ZoomRow(caps, zoom, front) { r -> if (p.haptics) feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); engine.setZoomRatio(r) }
-            ModeSwitch(mode, enabled = !recording && !busy && countdown == null) { m -> switchCamera(nextMode = m) }
+            if (compactBottom) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ZoomRow(caps, zoom, front) { r -> if (p.haptics) feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); engine.setZoomRatio(r) }
+                ModeSwitch(mode, enabled = !recording && !busy && countdown == null) { m -> switchCamera(nextMode = m) }
+            } else {
+                ZoomRow(caps, zoom, front) { r -> if (p.haptics) feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); engine.setZoomRatio(r) }
+                ModeSwitch(mode, enabled = !recording && !busy && countdown == null) { m -> switchCamera(nextMode = m) }
+            }
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 LastThumb(captures.firstOrNull(), savedPulse, enabled = !recording) {
                     val last = captures.firstOrNull()
@@ -720,7 +741,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { GeoIconView(Icons.flip, 24.dp, Color.White, contentDescription = "Switch camera") }
             }
-            if (mode == CamMode.Video) Text(
+            if (mode == CamMode.Video && recording) Text(
                 when { recording && busy -> "Saving…"; recording && recPaused -> "Paused · tap the square to finish"; recording -> "Recording · tap the square to stop"; else -> "Tap to start recording" },
                 style = Geo.t.label.copy(fontSize = 13.sp, color = if (recording && !recPaused) Color(0xFFFF6B5E) else Color(0xCCFFFFFF)),
                 modifier = Modifier.testTag("shutter-caption"),
@@ -750,6 +771,27 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
                 onClose = { panelOpen = false },
                 onReset = { val auto = ProSettings(); proSettings = auto; engine.setPro(auto); engine.setExposureIndex(0); engine.setZoomRatio(1f); locked = false },
             )
+        }
+    }
+
+    if (placeSheet) {
+        val f = fix
+        GeoSheet("Where are you?", onClose = { placeSheet = false }, testTag = "camera-place-sheet") {
+            GeoButton("Refresh GPS", { app.location.refresh() }, icon = Icons.refresh, variant = ButtonVariant.Text, compact = true, testTag = "camera-place-refresh")
+            if (f == null) Text("Waiting for a GPS fix…", style = Geo.t.caption)
+            else com.geosnap.app.feature.place.PlacePicker(
+                latitude = f.latitude, longitude = f.longitude, accuracyM = f.accuracy,
+                base = livePlace,
+                selected = when { pinned?.venue != null -> com.geosnap.app.feature.place.PickerSelected.Venue; pinned != null -> com.geosnap.app.feature.place.PickerSelected.Street; else -> com.geosnap.app.feature.place.PickerSelected.Automatic },
+                selectedVenue = pinned?.venue?.name, live = true, allowHideAndCoordinates = false, allowOwnLabel = false, currentLabel = null,
+            ) { choice ->
+                when (choice) {
+                    is com.geosnap.app.feature.place.PlaceChoice.AtVenue -> app.location.pin(com.geosnap.app.core.location.LocationRepository.PinnedPlace(choice.venue, choice.place, f.latitude, f.longitude))
+                    is com.geosnap.app.feature.place.PlaceChoice.Street -> app.location.pin(com.geosnap.app.core.location.LocationRepository.PinnedPlace(null, choice.place, f.latitude, f.longitude))
+                    else -> app.location.pin(null)
+                }
+                placeSheet = false
+            }
         }
     }
 

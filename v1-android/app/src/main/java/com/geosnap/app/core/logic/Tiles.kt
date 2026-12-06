@@ -10,7 +10,7 @@ import kotlin.math.tan
 /** Port of v0 lib/tiles.ts. Web-Mercator tile maths. Tiles: © OpenStreetMap contributors. */
 object Tiles {
     /** OSM's tile and Nominatim policies block clients that don't identify themselves ("Access blocked"). */
-    const val USER_AGENT = "GeoSnap/1.0 (geotag camera app; Android)"
+    const val USER_AGENT = "GeoSnap/1.1 (geotag camera app; Android; +https://geospace.aaaryan.space)"
 
     data class TilePoint(val x: Int, val y: Int, val fx: Double, val fy: Double, val z: Int)
 

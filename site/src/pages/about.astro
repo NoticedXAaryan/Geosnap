@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
+---
+<Base title="About — GeoSnap" description="GeoSnap is an open-source Android camera that keeps the place and time with every photo." page="about" image="/assets/photo-ridge.webp">
+  <section class="page-head">
+    <DotField variant="mesh" class="head-field" />
+    <Contours rings={10} />
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>About</p>
+      <h1 data-reveal>A camera for the places you go.</h1>
+      <p class="lede" data-reveal>Open source. For travellers, families and field work.</p>
+    </div>
+  </section>
+  <section class="band-photo" aria-label="Campaign photograph">
+    <img class="bg" src="/assets/photo-ridge.webp" width="1250" height="1250" alt="Two hikers crossing an ochre volcanic plateau" loading="lazy" data-parallax />
+    <img class="mark" src="/assets/brand/mark-paper.svg" width="256" height="256" alt="" />
+  </section>
+  <section class="section" aria-labelledby="why-title">
+    <div class="wrap split" style="align-items:start">
+      <h2 id="why-title" data-reveal>Why it exists</h2>
+      <div data-reveal>
+        <p class="lede">Most geotag cameras are full of ads and print the wrong place. GeoSnap is the clean, honest one.</p>
+        <p class="muted">Public code. Every release has a checksum.</p>
+        <div class="row" style="display:flex;gap:.8rem;margin-top:1.6rem"><a class="btn btn-glass" href="https://github.com/NoticedXAaryan/Geosnap">Source on GitHub ↗</a></div>
+      </div>
+    </div>
+  </section>
+</Base>

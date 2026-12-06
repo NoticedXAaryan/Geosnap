@@ -3,4 +3,5 @@
     <files-path name="media" path="media/" />
     <cache-path name="exports" path="exports/" />
     <external-files-path name="updates" path="updates/" />
+    <files-path name="updates-internal" path="updates/" />
 </paths>

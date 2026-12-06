@@ -51,6 +51,8 @@ class GeoSnapApplication : Application(), SingletonImageLoader.Factory {
         }
         container = AppContainer(this)
         container.saver.resumePending()
+        // Warm up CameraX while the home screen draws, so opening the camera only has to bind.
+        androidx.camera.lifecycle.ProcessCameraProvider.getInstance(this)
     }
 
     /** Thumbnails fade in instead of popping; video files decode a poster frame. */

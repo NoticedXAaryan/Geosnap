@@ -1,0 +1,95 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
+import Icon from '../components/Icon.astro';
+
+const fixes = [
+  { icon: 'pin', q: 'Wrong place name', a: 'Tap the name on the photo → pick the right place.' },
+  { icon: 'target', q: 'No location', a: 'Tap the GPS chip in the camera → turn location on.' },
+  { icon: 'offline', q: '“Approximate only”', a: 'Tap the chip → choose Precise.' },
+  { icon: 'rec', q: 'Record a video', a: 'Swipe to VIDEO → tap the red button.' },
+  { icon: 'zip', q: 'Share many photos', a: 'Long-press in Photos → select → Export.' },
+  { icon: 'update', q: 'Update the app', a: 'Tap Update on the banner. That’s it.' },
+];
+const faq = [
+  { q: 'Android says “App not installed”', a: 'Free some space. If another GeoSnap copy is installed from elsewhere, remove it first.' },
+  { q: 'Play Protect shows a warning', a: 'Normal for apps outside the Play Store. Tap “Install anyway”. The code is public on GitHub.' },
+  { q: 'Is it free?', a: 'Yes. No ads, no subscription, no account.' },
+  { q: 'Does it work offline?', a: 'Yes. Place names and weather are added when you’re back online.' },
+];
+const faqSchema = { '@type': 'FAQPage', mainEntity: faq.concat(fixes.map((f) => ({ q: f.q, a: f.a }))).map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) };
+---
+<Base title="Help — GeoSnap" description="Install GeoSnap on Android in four steps, plus quick fixes for place names, location, video, sharing and updates." page="help" schema={[faqSchema]}>
+  <section class="page-head">
+    <DotField variant="mesh" class="head-field" />
+    <Contours rings={10} />
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Help</p>
+      <h1 data-reveal>Set up in two minutes.</h1>
+    </div>
+  </section>
+
+  <section class="section" id="install" style="padding-top:0" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="install-title" data-reveal>Install</h2><p class="release-meta" data-release-meta data-reveal>Android 8.0+</p></div>
+      <ol class="install">
+        <li data-reveal><strong>Download</strong><p>Tap <a href="/downloads/">Download</a> on your phone.</p></li>
+        <li data-reveal data-delay=".06"><strong>Open</strong><p>Open the file from notifications.</p></li>
+        <li data-reveal data-delay=".12"><strong>Allow</strong><p>Allow “Install unknown apps” if asked.</p></li>
+        <li data-reveal data-delay=".18"><strong>Shoot</strong><p>Open GeoSnap. Allow the camera.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="iphone" style="padding-top:0" aria-labelledby="iphone-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="iphone-title" data-reveal>On iPhone</h2><p class="release-meta" data-reveal>Safari · iOS 16+</p></div>
+      <ol class="install">
+        <li data-reveal><strong>Open</strong><p>Go to <a href="/app/">geospace.aaaryan.space/app</a> in Safari.</p></li>
+        <li data-reveal data-delay=".06"><strong>Add</strong><p>Tap Share, then <b>Add to Home Screen</b>.</p></li>
+        <li data-reveal data-delay=".12"><strong>Allow</strong><p>Open GeoSnap from the Home Screen. Allow camera and location.</p></li>
+        <li data-reveal data-delay=".18"><strong>Save</strong><p>After a shot, tap <b>Save to Photos</b>, then <b>Save Image</b>.</p></li>
+      </ol>
+      <p class="muted" data-reveal>The iPhone version runs from the web: same stamp, same honest place names, no account. Photos stay on your phone.</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-labelledby="fixes-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="fixes-title" data-reveal>Quick fixes</h2></div>
+      <div class="fixes">
+        {fixes.map((f, i) => (
+          <article class="fixcard" data-reveal data-delay={String((i % 3) * .06)}>
+            <span class="flow-ico"><Icon name={f.icon} /></span>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-labelledby="faq-title">
+    <div class="wrap split" style="align-items:start">
+      <h2 id="faq-title" data-reveal>Questions</h2>
+      <div class="faq" data-reveal>
+        {faq.map((f) => <details><summary>{f.q}</summary><div><p>{f.a}</p></div></details>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section light" id="support" aria-labelledby="support-title">
+    <div class="wrap split">
+      <div>
+        <h2 id="support-title" data-reveal>Still stuck?</h2>
+        <p class="lede" data-reveal>Tell us your phone model and what happened.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.6rem" data-reveal>
+          <a class="btn" style="background:var(--ink);color:var(--paper)" href="https://github.com/NoticedXAaryan/Geosnap/issues">Report a problem ↗</a>
+          <a class="btn" style="border:1px solid #d5d1c1;color:var(--ink)" href="https://github.com/NoticedXAaryan/Geosnap/discussions">Ask a question ↗</a>
+        </div>
+      </div>
+      <img src="/assets/brand/app-icon-512.png" width="512" height="512" alt="GeoSnap app icon" loading="lazy" style="width:min(60%,15rem);justify-self:center;border-radius:22%" data-reveal />
+    </div>
+  </section>
+</Base>

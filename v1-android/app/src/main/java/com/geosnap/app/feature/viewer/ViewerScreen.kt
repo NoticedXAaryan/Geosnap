@@ -192,7 +192,7 @@ fun ViewerScreen(nav: NavHostController, id: String) {
                 ) {
                     Text(place.primary, style = Geo.t.heading.copy(fontFamily = Sora, fontSize = 16.sp, letterSpacing = (-0.2).sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(formatCaptureTime(item.capturedAt, item.tzOffsetMinutes), style = Geo.t.caption.copy(fontSize = 12.sp, color = Color(0xB8FFFFFF)), maxLines = 1)
-                    Text("Wrong place? Tap to change", style = Geo.t.caption.copy(fontSize = 11.sp, color = Color(0xFFF5C451)), maxLines = 1)
+                    Text("Wrong place? Tap to choose", style = Geo.t.caption.copy(fontSize = 11.sp, color = Color(0xFFF5C451)), maxLines = 1)
                 }
                 if (item.stampedUri != null || item.kind == MediaKind.Photo) {
                     Box(
@@ -397,37 +397,41 @@ private fun DetailsSheet(item: Capture, lookingUp: Boolean, onClose: () -> Unit,
 
 @Composable
 private fun PlaceEditorSheet(capture: Capture, lookingUp: Boolean, onClose: () -> Unit, onApply: (PlaceOverride?) -> Unit, onLookup: () -> Unit) {
-    val p by LocalApp.current.prefs.prefs.collectAsStateWithLifecycle()
-    var name by remember(capture.id) { mutableStateOf(if (capture.override?.kind == PlaceOverride.CUSTOM) capture.override.label.orEmpty() else capture.place?.label.orEmpty()) }
-    val current = describePlace(capture).kind
     val now = { Instant.now().toString() }
     val fix = capture.fix
-    GeoSheet("Place", onClose, testTag = "place-editor") {
-        if (fix != null) {
-            val acc = GeoMath.formatAccuracy(fix.accuracy, p.units)
-            Text("Measured: ${GeoMath.formatLatLng(fix.latitude, fix.longitude)}${acc?.let { "  $it" } ?: ""}${if (capture.fixStatus == com.geosnap.app.core.model.FixStatus.Stale) "  (stale fix)" else ""}", style = Geo.t.meta)
-        } else Text("No GPS fix was recorded for this capture. You can still name the place.", style = Geo.t.caption)
-        val pl = capture.place
-        if (pl != null) Option(Icons.pin, pl.label, "Suggested · ${pl.address}", current == PlaceKind.Matched || current == PlaceKind.Near, "place-option-suggested") { onApply(null) }
-        else if (fix != null) GeoButton(if (lookingUp) "Looking up…" else "Look up address", onLookup, icon = Icons.refresh, variant = ButtonVariant.Tonal, loading = lookingUp, modifier = Modifier.fillMaxWidth(), testTag = "place-lookup")
-        // Real venues around the shutter point, nearest first: one tap names the photo after the right place.
-        val app = LocalApp.current
-        var venues by remember(capture.id) { mutableStateOf<List<com.geosnap.app.core.geo.Venue>>(emptyList()) }
-        LaunchedEffect(capture.id) { if (fix != null) venues = app.location.nearbyVenues(fix.latitude, fix.longitude, fix.accuracy).take(6) }
-        if (venues.isNotEmpty()) {
-            Text("Places nearby", style = Geo.t.label, modifier = Modifier.padding(top = Space.sm))
-            venues.forEach { v ->
-                val chosen = capture.override?.kind == PlaceOverride.CUSTOM && capture.override.label == v.name
-                Option(Icons.pin, v.name, "${v.distanceM.roundToInt()} m away${v.address?.let { " · $it" } ?: ""}", chosen, "place-venue-${v.name.hashCode()}") {
-                    onApply(PlaceOverride(PlaceOverride.CUSTOM, v.name, now()))
-                }
-            }
+    val o = capture.override
+    val selected = when (o?.kind) {
+        PlaceOverride.VENUE -> com.geosnap.app.feature.place.PickerSelected.Venue
+        PlaceOverride.STREET -> com.geosnap.app.feature.place.PickerSelected.Street
+        PlaceOverride.COORDINATES -> com.geosnap.app.feature.place.PickerSelected.Coordinates
+        PlaceOverride.HIDDEN -> com.geosnap.app.feature.place.PickerSelected.Hidden
+        PlaceOverride.CUSTOM -> com.geosnap.app.feature.place.PickerSelected.Custom
+        else -> com.geosnap.app.feature.place.PickerSelected.Automatic
+    }
+    GeoSheet("Where was this?", onClose, testTag = "place-editor") {
+        if (fix == null) {
+            Text("No GPS fix was recorded for this photo, so no place can be confirmed. You can add your own label or hide the location.", style = Geo.t.caption)
+            var name by remember(capture.id) { mutableStateOf(if (o?.kind == PlaceOverride.CUSTOM) o.label.orEmpty() else "") }
+            GeoTextField(name, { if (it.length <= 60) name = it }, label = "Your label", placeholder = "e.g. Site B, north gate", testTag = "place-custom-input")
+            GeoButton("Use my label", { onApply(PlaceOverride(PlaceOverride.CUSTOM, name.trim(), now())) }, icon = Icons.check, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth(), testTag = "place-custom-save")
+            Option(Icons.eyeOff, "Hide location", "Not shown on the stamp, map or exports", o?.kind == PlaceOverride.HIDDEN, "place-option-hidden") { onApply(PlaceOverride(PlaceOverride.HIDDEN, null, now())) }
+            return@GeoSheet
         }
-        if (fix != null) Option(Icons.globe, "Coordinates only", GeoMath.formatLatLng(fix.latitude, fix.longitude), current == PlaceKind.Coordinates, "place-option-coordinates") { onApply(PlaceOverride(PlaceOverride.COORDINATES, null, now())) }
-        Option(Icons.eyeOff, "Hide location", "Not shown on the stamp, map, or exports", current == PlaceKind.Hidden, "place-option-hidden") { onApply(PlaceOverride(PlaceOverride.HIDDEN, null, now())) }
-        Column(verticalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(top = Space.sm)) {
-            GeoTextField(name, { if (it.length <= 80) name = it }, label = "Name this place", placeholder = "e.g. Site B, north gate", testTag = "place-custom-input")
-            GeoButton("Use this name", { onApply(PlaceOverride(PlaceOverride.CUSTOM, name.trim(), now())) }, icon = Icons.check, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth(), testTag = "place-custom-save")
+        if (capture.place == null) GeoButton(if (lookingUp) "Looking up…" else "Look up the address", onLookup, icon = Icons.refresh, variant = ButtonVariant.Tonal, loading = lookingUp, modifier = Modifier.fillMaxWidth(), testTag = "place-lookup")
+        com.geosnap.app.feature.place.PlacePicker(
+            latitude = fix.latitude, longitude = fix.longitude, accuracyM = fix.accuracy,
+            base = capture.place, selected = selected, selectedVenue = o?.place?.venue,
+            live = false, allowHideAndCoordinates = true,
+            currentLabel = if (o?.kind == PlaceOverride.CUSTOM) o.label else null,
+        ) { choice ->
+            when (choice) {
+                is com.geosnap.app.feature.place.PlaceChoice.AtVenue -> onApply(PlaceOverride(PlaceOverride.VENUE, choice.place.label, now(), choice.place))
+                is com.geosnap.app.feature.place.PlaceChoice.Street -> onApply(PlaceOverride(PlaceOverride.STREET, choice.place.label, now(), choice.place))
+                com.geosnap.app.feature.place.PlaceChoice.Automatic -> onApply(null)
+                com.geosnap.app.feature.place.PlaceChoice.CoordinatesOnly -> onApply(PlaceOverride(PlaceOverride.COORDINATES, null, now()))
+                com.geosnap.app.feature.place.PlaceChoice.Hidden -> onApply(PlaceOverride(PlaceOverride.HIDDEN, null, now()))
+                is com.geosnap.app.feature.place.PlaceChoice.OwnLabel -> onApply(PlaceOverride(PlaceOverride.CUSTOM, choice.label, now()))
+            }
         }
     }
 }

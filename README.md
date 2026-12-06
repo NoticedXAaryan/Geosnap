@@ -7,8 +7,8 @@
 <p align="center">An open-source Android camera for keeping track of where and when you took a photo or video.</p>
 
 <p align="center">
-  <a href="https://noticedxaaryan.github.io/Geosnap/download/"><strong>Download for Android</strong></a>
-  · <a href="https://noticedxaaryan.github.io/Geosnap/">Product website</a>
+  <a href="https://geospace.aaaryan.space/downloads/"><strong>Download for Android</strong></a>
+  · <a href="https://geospace.aaaryan.space/">Product website</a>
   · <a href="https://github.com/NoticedXAaryan/Geosnap/releases">GitHub releases</a>
 </p>
 
@@ -32,17 +32,17 @@ GeoSnap works without an account. Donations are optional.
 
 ## Install on Android
 
-GeoSnap requires **Android 8.0 or later**. The [download page](https://noticedxaaryan.github.io/Geosnap/download/) offers the latest published APK. [GitHub releases](https://github.com/NoticedXAaryan/Geosnap/releases) lists version details and provides an alternate download source.
+GeoSnap requires **Android 8.0 or later**. The [download page](https://geospace.aaaryan.space/downloads/) offers the latest published APK. [GitHub releases](https://github.com/NoticedXAaryan/Geosnap/releases) lists version details and provides an alternate download source.
 
 1. Download the APK on your Android device and open it.
 2. If Android prompts you, allow installations from the browser or file manager you used, then confirm the install.
 3. Open GeoSnap. Allow camera access to capture media, location access to add GPS tags, and microphone access to record video audio.
 
-The public preview installs as **GeoSnap Preview** alongside the production app, with separate local storage. To upgrade from Preview 1.0.0, download and open the current APK while the old preview is still installed. Starting with Preview 1.1.0, the app checks GitHub for newer previews.
+GeoSnap checks for updates itself and offers each new version. To update by hand, download and open the latest APK while the current app is still installed, so Android upgrades it in place and keeps your photos.
 
 ## Build and test
 
-The native app is in [`v1-android/`](v1-android/). It uses Kotlin, Jetpack Compose, and CameraX. The static website is in [`landing/`](landing/). The root Expo project is kept as a [legacy reference](docs/EXPO-LEGACY.md).
+The native app is in [`v1-android/`](v1-android/). It uses Kotlin, Jetpack Compose, and CameraX. The website is in [`site/`](site/) (Astro, deployed to Cloudflare). The root Expo project is kept as a [legacy reference](docs/EXPO-LEGACY.md).
 
 Install JDK 21 and Android SDK Platform 37.2. From the repository root on Windows, run the following commands. On Linux or macOS, use `./gradlew` in place of `./gradlew.bat`.
 

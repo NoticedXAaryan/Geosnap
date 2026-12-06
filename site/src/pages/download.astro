@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
+import Icon from '../components/Icon.astro';
+---
+<Base title="Download GeoSnap for Android" description="Download the latest GeoSnap APK for Android 8.0 and newer. Free, no ads, no account." page="download">
+  <section class="page-head" style="min-height:100svh;display:grid;align-items:center">
+    <div class="glow glow-yellow" aria-hidden="true"></div>
+    <Contours rings={12} />
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow">GeoSnap for Android</p>
+        <h1>Your download is ready.</h1>
+        <p class="lede">Free for Android 8 and up. No account, no ads.</p>
+        <div class="row" style="display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem">
+          <a class="btn btn-yellow" href="https://github.com/NoticedXAaryan/Geosnap/releases" data-download><Icon name="download" /><span data-download-label>Download for Android</span></a>
+          <a class="btn btn-glass" href="/help/#install">Install guide</a>
+        </div>
+        <p class="release-meta" data-release-meta>Android 8.0+</p>
+        <p class="guide" data-download-guide hidden aria-live="polite">Downloading. When it finishes, open the APK from your notifications or Files to install. <a href="/help/#install">Installation help</a></p>
+        <p class="lede" id="desktop-note" hidden style="margin-top:2rem;font-size:1rem">On a computer? Scan the code with your Android phone.</p>
+      </div>
+      <div class="qr">
+        <img src="/assets/qr-download.svg" width="240" height="240" alt="QR code linking to geospace.aaaryan.space/download" />
+        <p>Scan with your phone</p>
+        <small>geospace.aaaryan.space/download</small>
+      </div>
+    </div>
+  </section>
+  <script>
+    // On Android, start the download right away; on iPhone open the web app; elsewhere point to the QR code.
+    import { release } from '../scripts/release';
+    if (/Android/i.test(navigator.userAgent)) {
+      release.then((r) => {
+        if (!r) return;
+        document.querySelectorAll<HTMLElement>('[data-download-guide]').forEach((n) => { n.hidden = false; });
+        location.href = r.url;
+      });
+    } else if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      // iPhone: the web app is the iPhone version.
+      location.replace('/app/');
+    } else {
+      document.getElementById('desktop-note')!.hidden = false;
+    }
+  </script>
+</Base>

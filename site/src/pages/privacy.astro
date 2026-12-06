@@ -1,0 +1,84 @@
+---
+import Base from '../layouts/Base.astro';
+import Contours from '../components/Contours.astro';
+import DotField from '../components/DotField.astro';
+import Icon from '../components/Icon.astro';
+
+const flows = [
+  { icon: 'pin', what: 'Place name', to: 'OpenStreetMap', sends: 'Photo coordinates', off: true },
+  { icon: 'stamp', what: 'Weather', to: 'Open-Meteo', sends: 'Photo coordinates', off: true },
+  { icon: 'layers', what: 'Maps', to: 'OpenStreetMap tiles', sends: 'The area you view', off: true },
+  { icon: 'update', what: 'Update check', to: 'GitHub', sends: 'Nothing personal', off: false },
+];
+---
+<Base title="Privacy — GeoSnap" description="GeoSnap has no account, no ads and no analytics. Here is exactly what leaves your phone, and how to turn it off." page="privacy">
+  <section class="page-head">
+    <DotField variant="mesh" class="head-field" />
+    <Contours rings={10} />
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Privacy</p>
+      <h1 data-reveal>Your photos never leave your phone.</h1>
+      <p class="lede" data-reveal>Unless you share them. No account, no ads, no tracking.</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-label="Promises">
+    <div class="wrap">
+      <div class="facts">
+        <div class="fact" data-reveal><Icon name="noad" /><strong>No ads</strong></div>
+        <div class="fact" data-reveal data-delay=".05"><Icon name="lock" /><strong>No account</strong></div>
+        <div class="fact" data-reveal data-delay=".1"><Icon name="eye" /><strong>No tracking</strong></div>
+        <div class="fact" data-reveal data-delay=".15"><Icon name="file" /><strong>Originals untouched</strong></div>
+        <div class="fact" data-reveal data-delay=".2"><Icon name="offline" /><strong>Works offline</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section light" aria-labelledby="flows-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>The whole list</p>
+        <h2 id="flows-title" data-reveal>What goes online.</h2>
+      </div>
+      <div class="flows">
+        {flows.map((f, i) => (
+          <article class="flow" data-reveal data-delay={String(i * .06)}>
+            <span class="flow-ico"><Icon name={f.icon} /></span>
+            <h3>{f.what}</h3>
+            <p class="flow-path"><span>{f.sends}</span><b aria-hidden="true">→</b><span>{f.to}</span></p>
+            <span class={`flow-off ${f.off ? 'yes' : ''}`}>{f.off ? 'You can turn it off' : 'Always on'}</span>
+          </article>
+        ))}
+      </div>
+      <p class="muted" style="margin-top:1.6rem" data-reveal>Turn off <b>Settings → Online lookup</b> and GeoSnap stops all of the above except update checks.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="choose-title">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow" data-reveal>Per photo</p>
+        <h2 id="choose-title" data-reveal>You choose what a photo shows.</h2>
+        <div class="choice-row" data-reveal>
+          <span class="choice on">Place name</span><span class="choice">Coordinates only</span><span class="choice">Hidden</span>
+        </div>
+      </div>
+      <div class="faq" data-reveal>
+        <details><summary>Does this website track me?</summary><div><p>No cookies, no analytics. Fonts and images come from this site.</p></div></details>
+        <details><summary>What does “Stamp where I am” send?</summary><div><p>Only a place lookup to OpenStreetMap, after your browser asks. Nothing is stored.</p></div></details>
+        <details><summary>Who makes GeoSnap?</summary><div><p>An open-source project. The code is on <a href="https://github.com/NoticedXAaryan/Geosnap">GitHub</a>.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="band-photo" aria-labelledby="privacy-band">
+    <img class="bg" src="/assets/photo-meadow.webp" width="1120" height="1399" alt="Windblown wildflowers on a coastal bluff above a pale sea" loading="lazy" data-parallax />
+    <img class="mark" src="/assets/brand/mark-paper.svg" width="256" height="256" alt="" />
+    <div class="wrap">
+      <h2 id="privacy-band" data-reveal>Your places are yours.</h2>
+      <div style="display:flex;gap:.8rem;margin-top:1.6rem" data-reveal>
+        <a class="btn btn-yellow" href="/downloads/"><Icon name="download" />Get GeoSnap</a>
+      </div>
+    </div>
+  </section>
+</Base>

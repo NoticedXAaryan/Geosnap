@@ -107,6 +107,7 @@ fun buildStamp(c: StampInput, o: StampOptions): StampContent {
         val ll = if (o.coordFormat == CoordFormat.Dms) Geo.formatLatLngDms(fix.latitude, fix.longitude) else Geo.formatLatLng(fix.latitude, fix.longitude)
         lines += if (acc != null) "$ll  $acc" else ll
     }
+    if (place.kind == PlaceKind.Edited && o.showAddress && place.secondary.isNotBlank()) lines.add(0, place.secondary)
     if (o.showTime) lines += c.time(o)
     if (o.showWeather) weatherLine(c.weather, o.weatherFields)?.let { lines += it }
     if (o.style == OverlayStyle.Bold) title = title.uppercase(o.locale)
@@ -139,9 +140,10 @@ private fun buildMapStamp(c: StampInput, place: PlaceDisplay, o: StampOptions): 
     val visible = place.kind != PlaceKind.Hidden && place.locationVisible
     var title = when {
         !o.showAddress -> ""
-        place.kind == PlaceKind.Edited -> place.primary
         place.kind == PlaceKind.Hidden -> ""
-        else -> c.place?.address?.takeIf { it.isNotEmpty() } ?: place.primary
+        // The user's own label never stands alone: the measured address follows it.
+        place.kind == PlaceKind.Edited -> listOf(place.primary, place.secondary).filter { it.isNotBlank() }.joinToString(" · ")
+        else -> place.secondary.ifEmpty { place.primary }
     }
     // Without an address the title already is the coordinates; don't repeat them.
     val titleIsCoords = c.place == null && place.kind != PlaceKind.Edited

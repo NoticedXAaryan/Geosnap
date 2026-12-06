@@ -1,0 +1,26 @@
+---
+// The GeoSnap "Map card" stamp, as drawn on photos by the app.
+interface Props {
+  map?: string;
+  title: string;
+  coords: string;
+  time: string;
+  weather?: { wind: string; humidity: string; temp: string };
+  id?: string;
+}
+const { map, title, coords, time, weather, id } = Astro.props;
+---
+<div class="stamp" id={id}>
+  {map && (
+    <div class="stamp-map" data-stamp-map>
+      <img src={map} width="360" height="360" alt="" loading="lazy" />
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#E53935" d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12Z" /><circle cx="12" cy="10" r="2.6" fill="#fff" /></svg>
+    </div>
+  )}
+  <div class="stamp-panel">
+    <div class="stamp-title" data-stamp-title>{title}</div>
+    <div class="stamp-line" data-stamp-coords>{coords}</div>
+    <div class="stamp-line" data-stamp-time>{time}</div>
+    {weather && <div class="stamp-wx" data-stamp-wx><span>Wind {weather.wind} · Humidity {weather.humidity}</span><b>{weather.temp}</b></div>}
+  </div>
+</div>
