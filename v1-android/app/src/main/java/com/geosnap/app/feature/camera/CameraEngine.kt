@@ -52,6 +52,7 @@ import com.geosnap.app.core.model.Stabilization
 import com.geosnap.app.core.model.VideoQuality
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
@@ -123,6 +124,11 @@ class CameraEngine(private val context: Context) {
         private set
     private var pro = ProSettings()
 
+    private var extensions: ExtensionsManager? = null
+    private suspend fun loadExtensions(p: ProcessCameraProvider): ExtensionsManager? = extensions ?: try {
+        ExtensionsManager.getInstance(context, p).also { extensions = it }
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
     suspend fun bind(
         owner: LifecycleOwner,
         view: PreviewView,
@@ -189,10 +195,10 @@ class CameraEngine(private val context: Context) {
         }
         group.setViewPort(ViewPort.Builder(aspect, rotation).setScaleType(ViewPort.FILL_CENTER).build())
         val useCases = group.build()
-        val manager = if (mode == CamMode.Photo) try {
-            ExtensionsManager.getInstance(context, p)
-        } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { null } else null
+        // Extensions (Night, HDR…) are looked up once and cached: the lookup is slow on many phones and
+        // must not delay the first preview frame. Standard mode never waits for it.
+        val wantsExtension = mode == CamMode.Photo && processing != PhotoProcessing.Standard.name
+        val manager = extensions ?: if (wantsExtension) loadExtensions(p) else null
         val modes = PhotoProcessing.entries.filter {
             it == PhotoProcessing.Standard || manager?.isExtensionAvailable(selector, it.mode) == true
         }
@@ -208,6 +214,14 @@ class CameraEngine(private val context: Context) {
         camera = cam
         readCaps(cam)
         _caps.value = _caps.value.copy(processingModes = modes, processing = if (enhanced != null) requested else PhotoProcessing.Standard)
+        // First start: find out which extra modes exist after the preview is already running.
+        if (extensions == null && mode == CamMode.Photo) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                val m = loadExtensions(p) ?: return@launch
+                val all = PhotoProcessing.entries.filter { it == PhotoProcessing.Standard || m.isExtensionAvailable(selector, it.mode) }
+                _caps.value = _caps.value.copy(processingModes = all)
+            }
+        }
         cam.cameraInfo.zoomState.observe(owner) { _zoom.value = it.zoomRatio }
         setFlash(flash, mode)
         pro = ProSettings()

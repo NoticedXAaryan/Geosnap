@@ -64,10 +64,25 @@ class PlaceLookup(private val context: Context, private val http: Http) {
     suspend fun resolve(latitude: Double, longitude: Double, online: Boolean, accuracyM: Double? = null): ResolvedPlace? = kotlinx.coroutines.coroutineScope {
         // Venue candidates: Google Places when keyed, otherwise OpenStreetMap's named places (Overpass).
         val venues = if (!online) null else async { if (places.available) places.nearby(latitude, longitude, accuracyM) else OsmVenues.nearby(http, latitude, longitude, accuracyM) }
+        val nearby = venues?.await()
+        // Nominatim refuses requests when its strict rate limit is hit; Photon's address fields fill in.
         val base = (if (online) nominatim(latitude, longitude) else null) ?: device(latitude, longitude)
-        val venue = venues?.await()?.let { VenuePick.choose(it, latitude, longitude, accuracyM) }
+            ?: (if (online) photonAddress(latitude, longitude, nearby) else null)
+        val venue = nearby?.let { VenuePick.choose(it, latitude, longitude, accuracyM) }
         if (venue == null) return@coroutineScope base
         venuePlace(venue, base, latitude, longitude, if (places.available) PlaceSource.Google else PlaceSource.Nominatim)
+    }
+
+    /** Street address from Photon: the nearest result's address parts (venues already fetched are reused). */
+    private suspend fun photonAddress(latitude: Double, longitude: Double, nearby: List<Venue>?): ResolvedPlace? {
+        val list = nearby?.takeIf { it.isNotEmpty() } ?: OsmVenues.nearby(http, latitude, longitude, 30.0)
+        val parts = list.mapNotNull { it.parts }.fold(null as com.geosnap.app.core.model.AddressParts?) { acc, p -> AddressFormat.merge(acc, p) } ?: return null
+        val address = AddressFormat.full(null, parts).ifEmpty { return null }
+        return ResolvedPlace(
+            label = AddressFormat.label(null, parts).ifEmpty { address }, address = address,
+            city = parts.city, region = parts.state, country = parts.country, source = PlaceSource.Nominatim,
+            resolvedAt = java.time.Instant.now().toString(), forLatitude = latitude, forLongitude = longitude, parts = parts,
+        )
     }
 
     /** A venue as a place: its own address parts first, gaps filled from the street lookup. */

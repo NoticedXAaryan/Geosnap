@@ -34,6 +34,10 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
+      # The repo root's tsconfig.json belongs to the Expo app and extends expo/tsconfig.base, which isn't
+      # installed here; Vite would try to load it and fail. The site has its own tsconfig.
+      - name: Keep the Expo tsconfig out of the site build
+        run: rm -f ../tsconfig.json
       - name: Build
         run: npx astro build
         env:
