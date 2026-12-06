@@ -29,7 +29,7 @@ import Icon from '../components/Icon.astro';
     </div>
   </section>
   <script>
-    // On Android, start the download right away; elsewhere point to the QR code.
+    // On Android, start the download right away; on iPhone open the web app; elsewhere point to the QR code.
     import { release } from '../scripts/release';
     if (/Android/i.test(navigator.userAgent)) {
       release.then((r) => {
@@ -37,6 +37,9 @@ import Icon from '../components/Icon.astro';
         document.querySelectorAll<HTMLElement>('[data-download-guide]').forEach((n) => { n.hidden = false; });
         location.href = r.url;
       });
+    } else if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      // iPhone: the web app is the iPhone version.
+      location.replace('/app/');
     } else {
       document.getElementById('desktop-note')!.hidden = false;
     }

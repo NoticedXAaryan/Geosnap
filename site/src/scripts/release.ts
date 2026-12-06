@@ -39,7 +39,16 @@ async function resolve(): Promise<Release | null> {
   }
 }
 
+/** iPhone and iPad can't install Android apps: their download buttons open the web app instead. */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 function apply(r: Release) {
+  if (IOS) {
+    document.querySelectorAll<HTMLAnchorElement>('a[data-download]').forEach((a) => { a.href = '/app/'; a.removeAttribute('download'); });
+    document.querySelectorAll('[data-download-label]').forEach((n) => { n.textContent = 'Open GeoSnap on iPhone'; });
+    document.querySelectorAll('[data-release-meta]').forEach((n) => { n.textContent = 'Runs in Safari · add it to your Home Screen'; });
+    return;
+  }
   document.querySelectorAll<HTMLAnchorElement>('a[data-download]').forEach((a) => { a.href = r.url; });
   document.querySelectorAll('[data-download-label]').forEach((n) => { n.textContent = 'Download for Android'; });
   const meta = [`Version ${r.version}`, r.size ? `${(r.size / 1e6).toFixed(1)} MB` : null, 'Android 8.0+'].filter(Boolean).join(' · ');
@@ -50,5 +59,5 @@ if (baked) apply(baked);
 export const release: Promise<Release | null> = resolve().then((r) => { if (r && (!baked || r.version !== baked.version || r.url !== baked.url)) apply(r); return r ?? baked; });
 
 document.addEventListener('click', (e) => {
-  if ((e.target as Element).closest('a[data-download]')) document.querySelectorAll<HTMLElement>('[data-download-guide]').forEach((n) => { n.hidden = false; });
+  if (!IOS && (e.target as Element).closest('a[data-download]')) document.querySelectorAll<HTMLElement>('[data-download-guide]').forEach((n) => { n.hidden = false; });
 });

@@ -19,6 +19,7 @@ ${latest ? `Latest version: ${latest.version}, released ${latest.date.slice(0, 1
 - Camera: tap to focus, drag for brightness, hold to lock, swipe for video, double-tap for the front camera, lens-aware zoom. Photos and videos follow the phone's orientation, and the stamp moves with it.
 - Video: clear recording indicator, pause and resume, steady 30 fps.
 - Stamp: six styles, custom logo, toggles for address, mini map, coordinates, time, temperature, sky, wind and humidity.
+- iPhone: GeoSnap runs as a web app at https://geospace.aaaryan.space/app/ (open in Safari, then Share → Add to Home Screen). Same stamp and honest place names; photos stay on the phone and save to Photos via the share sheet.
 - Organising: trips, a places map, photo layouts. Exports: CSV, and ZIP with original files, a JSON manifest and SHA-256 checksums.
 - Privacy: no account, no ads, no analytics. Online lookups (place name, weather, map tiles, update check) can be turned off.
 - Updates: the app checks GitHub releases and installs updates after the user confirms.
