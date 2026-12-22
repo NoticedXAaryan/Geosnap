@@ -14,7 +14,7 @@ import java.util.zip.ZipOutputStream
 
 /** Archive names are generated locally. Capture IDs and user labels only occur in records. */
 object WorkPackage {
-    fun write(output: OutputStream, captures: List<Capture>, original: (Capture) -> File?) {
+    fun write(output: OutputStream, captures: List<Capture>, tripTitles: Map<String, String> = emptyMap(), original: (Capture) -> File?) {
         require(captures.isNotEmpty()) { "Select at least one capture." }
         ZipOutputStream(output.buffered()).use { zip ->
             zip.setLevel(0) // Media is already compressed.
@@ -38,7 +38,7 @@ object WorkPackage {
                         }
                         capture.category?.let { put("category", it) }
                         if (capture.note.isNotBlank()) put("note", capture.note)
-                        capture.tripId?.let { put("tripId", it) }
+                        capture.tripId?.let { id -> put("tripId", id); tripTitles[id]?.let { put("trip", it) } }
                         if (capture.override?.kind == PlaceOverride.HIDDEN || capture.override?.kind == PlaceOverride.COORDINATES) {
                             put("mediaOmitted", "location-privacy")
                         } else {
@@ -58,7 +58,7 @@ object WorkPackage {
                 }
             }
             zip.putNextEntry(ZipEntry("records.csv"))
-            zip.write(Csv.export(captures).toByteArray(Charsets.UTF_8))
+            zip.write(Csv.export(captures, tripTitles).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
             zip.putNextEntry(ZipEntry("manifest.json"))
             zip.write(buildJsonObject { put("version", 1); put("exportedUtc", java.time.Instant.now().toString()); put("captures", items) }.toString().toByteArray(Charsets.UTF_8))

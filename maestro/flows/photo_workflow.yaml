@@ -20,11 +20,14 @@ appId: com.geosnap.app
 - tapOn:
     id: open-settings
 - tapOn:
+    id: settings-saving
+- tapOn:
     id: settings-active-trip
 - tapOn: New trip name
 - inputText: Maestro field visit
 - tapOn: Use trip
 - assertVisible: Maestro field visit
+- back
 - back
 - tapOn:
     id: open-camera
@@ -72,8 +75,9 @@ appId: com.geosnap.app
     text: Hide location.*
 - tapOn:
     id: media-share
-- assertVisible: Share original file.*
-- tapOn: Cancel
+# The stamped copy is re-rendered without GPS, so it can be shared without a warning.
+- assertVisible: Sharing image
+- back
 - tapOn:
     id: media-back
 - longPressOn:
@@ -104,11 +108,20 @@ appId: com.geosnap.app
     id: gallery-item-.*
 - tapOn:
     id: gallery-delete-selected
-- tapOn: Cancel
+- tapOn: Undo
 - assertVisible:
+    id: gallery-item-.*
+- longPressOn:
     id: gallery-item-.*
 - tapOn:
     id: gallery-delete-selected
-- tapOn: Delete
 - assertVisible:
     id: gallery-empty
+- tapOn:
+    id: open-settings
+- tapOn:
+    id: settings-storage
+- tapOn:
+    id: storage-trash
+- tapOn: Restore all
+- assertVisible: Nothing here

@@ -1,6 +1,5 @@
 package com.geosnap.app.core.geo
 
-import com.geosnap.app.core.logic.Geo
 import kotlinx.serialization.json.Json
 import com.geosnap.app.core.model.AddressParts
 import kotlinx.serialization.json.JsonArray

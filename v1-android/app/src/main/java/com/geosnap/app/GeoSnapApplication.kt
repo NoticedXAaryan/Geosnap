@@ -28,10 +28,25 @@ class AppContainer(app: Application) {
     val updates = com.geosnap.app.core.data.AndroidUpdates(http)
     val prefs = PreferencesRepository(app, scope)
     val captures = CaptureRepository(app, scope)
+    /** Last thing deleted, while it can still be undone with one tap. */
+    val undo = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+    /** The photos the viewer swipes through: the list it was opened from. Null means everything. */
+    /** Where on screen (0..1) the photo being opened sits, so the viewer grows out of it and shrinks back. */
+    var viewerOrigin: androidx.compose.ui.graphics.TransformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
+    var viewerScope: List<String>? = null
+
+    /** Move to Recently deleted and offer Undo. */
+    fun delete(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        captures.trash(ids)
+        undo.value = ids
+    }
+
     val placeLookup = PlaceLookup(app, http)
     val weather = WeatherClient(http)
     val location = LocationRepository(app, scope, placeLookup)
     val saver = CaptureSaver(app, scope, captures, prefs, location, weather, http)
+    val backups = com.geosnap.app.core.media.BackupRunner(app, scope, captures, prefs, saver)
     val logos = com.geosnap.app.core.media.LogoStore(app).also { store ->
         scope.launch { saver.renderer.logo = store.load() }
     }
@@ -51,6 +66,7 @@ class GeoSnapApplication : Application(), SingletonImageLoader.Factory {
         }
         container = AppContainer(this)
         container.saver.resumePending()
+        container.scope.launch(Dispatchers.IO) { runCatching { com.geosnap.app.core.media.Share.clearOldExports(this@GeoSnapApplication) } }
         // Warm up CameraX while the home screen draws, so opening the camera only has to bind.
         androidx.camera.lifecycle.ProcessCameraProvider.getInstance(this)
     }

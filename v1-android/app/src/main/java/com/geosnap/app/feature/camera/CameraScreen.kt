@@ -22,8 +22,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -65,12 +63,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -91,7 +86,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -138,16 +132,13 @@ import com.geosnap.app.core.design.GeoIconView
 import com.geosnap.app.core.design.GeoSheet
 import com.geosnap.app.core.design.IconButtonVariant
 import com.geosnap.app.core.design.Icons
-import com.geosnap.app.core.design.Manrope
 import com.geosnap.app.core.design.Motion
 import com.geosnap.app.core.design.Radius
 import com.geosnap.app.core.design.Sora
 import com.geosnap.app.core.design.Space
 import com.geosnap.app.core.design.SpaceMono
 import com.geosnap.app.core.design.springPress
-import com.geosnap.app.core.logic.Captures
 import com.geosnap.app.core.logic.ChipStatus
-import com.geosnap.app.core.logic.FixRules
 import com.geosnap.app.core.logic.Geo as GeoMath
 import com.geosnap.app.core.logic.PermissionState
 import com.geosnap.app.core.logic.StampInput
@@ -169,7 +160,6 @@ import com.geosnap.app.core.model.VideoQuality
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.ln
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private val TOP_H = 118.dp
@@ -706,7 +696,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxl), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 LastThumb(captures.firstOrNull(), savedPulse, enabled = !recording) {
                     val last = captures.firstOrNull()
-                    if (last != null) nav.navigate(Routes.viewer(last.id)) else drawerOpen = true
+                    if (last != null) { app.viewerScope = null; nav.navigate(Routes.viewer(last.id)) } else drawerOpen = true
                 }
                 Shutter(
                     state = when {
@@ -795,7 +785,7 @@ private fun CameraLive(nav: NavHostController, close: () -> Unit) {
         }
     }
 
-    if (drawerOpen) RecentDrawer(captures, onClose = { drawerOpen = false }, onOpen = { drawerOpen = false; nav.navigate(Routes.viewer(it)) }, onAll = { drawerOpen = false; close() })
+    if (drawerOpen) RecentDrawer(captures, onClose = { drawerOpen = false }, onOpen = { drawerOpen = false; app.viewerScope = null; nav.navigate(Routes.viewer(it)) }, onAll = { drawerOpen = false; close() })
 }
 
 /* ---------- Pieces ---------- */

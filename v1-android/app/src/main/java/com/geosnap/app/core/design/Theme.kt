@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
@@ -49,6 +51,16 @@ val LocalType = staticCompositionLocalOf { geoType(DarkPalette) }
 object Geo {
     val c: Palette @Composable get() = LocalPalette.current
     val t: GeoType @Composable get() = LocalType.current
+}
+
+/**
+ * Text inside bars of a fixed height (tab bar, action bars) grows with the system font size only up to
+ * [max], like Android's own navigation bar; beyond that the labels would be cut off.
+ */
+@Composable
+fun BarText(max: Float = 1.15f, content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(max)), content = content)
 }
 
 enum class Appearance { System, Light, Dark }

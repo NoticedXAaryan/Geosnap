@@ -48,3 +48,6 @@ clearview.secrets.json
 # Local editor setup for the legacy Expo app
 .claude/launch.json
 .claude/settings.json
+
+# Built by scripts/branding/pack-app-kit.py from files already in the repo
+assets/brand-v2/geosnap-app-kit.zip

@@ -51,10 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.geosnap.app.core.design.Geo
 import com.geosnap.app.core.design.GeoIcon
 import com.geosnap.app.core.design.GeoIconView
-import com.geosnap.app.core.design.GlassWeight
 import com.geosnap.app.core.design.Icons
-import com.geosnap.app.core.design.LocalHaze
-import com.geosnap.app.core.design.geoGlass
 import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -62,10 +59,6 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import kotlinx.coroutines.launch
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.graphics.drawscope.clipPath
 import kotlin.math.PI
 import kotlin.math.abs
@@ -86,8 +79,8 @@ private val SignalYellow = Color(0xFFFFE33B)
 private val Ink = Color(0xFF171914)
 
 /**
- * Floating navigation: Photos · [camera] · Places on one liquid-glass bar. The camera button is the
- * biggest thing on it, sitting in a glass bulge that rises out of the bar. The highlight under the
+ * Floating navigation: Photos · [camera] · Places on one bar. The camera button is the
+ * biggest thing on it, sitting in a bulge that rises out of the bar. The highlight under the
  * active tab slides with [position] (0 = Photos, 1 = Places) and stretches mid-way, like a drop of liquid.
  */
 @Composable
@@ -97,25 +90,25 @@ fun GeoTabBar(position: Float, onTab: (HomeTab) -> Unit, onCamera: (centre: Offs
     var lensCentre by remember { mutableStateOf(Offset.Zero) }
     val pressed = remember { Animatable(0f) }
     val pill = RoundedCornerShape(50)
+    val body = if (c.dark) Color(0xFF1D1D21) else Color.White
     val active = if (position < 0.5f) HomeTab.Photos else HomeTab.Places
     val barW = SLOT_W * 2 + GAP + 16.dp
     Box(modifier.width(barW).height(BAR_H + RISE).testTag("tab-bar")) {
-        // The bulge: a glass disc behind the bar, so its top rises out of the bar's edge.
+        // The bulge: a disc behind the bar, so its top rises out of the bar's edge.
         Box(
             Modifier.align(Alignment.TopCenter).size(HALO)
                 .graphicsLayer { val s = 1f + 0.06f * pressed.value; scaleX = s; scaleY = s }
                 .shadow(16.dp, CircleShape, ambientColor = Color(0x66000000), spotColor = Color(0x80000000))
-                .rimlessGlass(pill),
+                .clip(pill).background(body),
         )
         // The bar.
         Box(
             Modifier.align(Alignment.BottomCenter).width(barW).height(BAR_H)
                 .graphicsLayer { scaleY = 1f - 0.04f * pressed.value; transformOrigin = TransformOrigin(0.5f, 1f) }
                 .shadow(16.dp, pill, ambientColor = Color(0x66000000), spotColor = Color(0x80000000))
-                .rimlessGlass(pill),
+                .clip(pill).background(body),
         )
-        // One rim around bar + bulge together, so they read as a single piece of glass.
-        val rim = Geo.c.glassRim
+        // One rim around bar + bulge together, so they read as a single piece.
         Box(
             Modifier.matchParentSize().drawBehind {
                 val barTop = RISE.toPx()
@@ -123,7 +116,7 @@ fun GeoTabBar(position: Float, onTab: (HomeTab) -> Unit, onCamera: (centre: Offs
                 val r = HALO.toPx() / 2
                 val halo = Path().apply { addOval(Rect(Offset(size.width / 2, r), r)) }
                 val merged = Path().apply { op(bar, halo, PathOperation.Union) }
-                drawPath(merged, Brush.verticalGradient(listOf(Color(0x66FFFFFF), rim, rim)), style = Stroke(1.dp.toPx()))
+                drawPath(merged, Brush.verticalGradient(if (c.dark) listOf(Color(0x47FFFFFF), Color(0x14FFFFFF)) else listOf(Color(0x14000000), Color(0x24000000))), style = Stroke(1.dp.toPx()))
             },
         )
         // Liquid highlight under the active tab: stretches while it travels.
@@ -137,11 +130,11 @@ fun GeoTabBar(position: Float, onTab: (HomeTab) -> Unit, onCamera: (centre: Offs
                 .clip(pill)
                 .drawBehind { drawRect(if (c.dark) Color(0x24FFFFFF) else Color(0x14000000)) },
         )
-        Row(Modifier.offset(y = RISE).height(BAR_H).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.geosnap.app.core.design.BarText { Row(Modifier.offset(y = RISE).height(BAR_H).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Slot(HomeTab.Photos, 1f - abs(position - 0f).coerceIn(0f, 1f), active == HomeTab.Photos) { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(HomeTab.Photos) }
             Spacer(Modifier.width(GAP))
             Slot(HomeTab.Places, 1f - abs(position - 1f).coerceIn(0f, 1f), active == HomeTab.Places) { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(HomeTab.Places) }
-        }
+        } }
         Lens(
             Modifier.align(Alignment.TopCenter).offset(y = (HALO - LENS) / 2),
             pressed = pressed,
@@ -152,26 +145,16 @@ fun GeoTabBar(position: Float, onTab: (HomeTab) -> Unit, onCamera: (centre: Offs
     }
 }
 
-/** The app's glass (blurred backdrop when available) without its own outline. */
-@Composable
-private fun Modifier.rimlessGlass(shape: RoundedCornerShape): Modifier {
-    val haze = LocalHaze.current
-    return if (haze != null) this.geoGlass(haze, shape, GlassWeight.Regular)
-    else this.clip(shape).background(Geo.c.surfaceVariant.copy(alpha = 0.85f))
-}
-
-/** A circle that wobbles like a drop (by [phase]) and morphs towards a rounded square as [morph] → 1. */
-private fun liquidPath(radius: Float, c: Offset, phase: Float, morph: Float): Path {
+/** A circle that morphs towards a rounded square as [morph] → 1. */
+private fun liquidPath(radius: Float, c: Offset, morph: Float): Path {
     val path = Path()
     val steps = 96
     val n = 2f + 2f * morph
-    val wobble = 0.012f * (1f - morph.coerceIn(0f, 1f))
     for (i in 0..steps) {
         val t = (2 * PI * i / steps).toFloat()
         val ct = kotlin.math.cos(t); val st = sin(t)
         val square = 1f / Math.pow((Math.pow(abs(ct).toDouble(), n.toDouble()) + Math.pow(abs(st).toDouble(), n.toDouble())), 1.0 / n).toFloat()
-        val r = radius * (0.94f + 0.06f * (1f - morph.coerceIn(0f, 1f))) * (1f + (square - 1f) * morph.coerceIn(0f, 1f) * 0.9f) *
-            (1f + wobble * sin(3 * t + phase) + wobble * 0.7f * sin(2 * t - phase * 1.4f))
+        val r = radius * (0.94f + 0.06f * (1f - morph.coerceIn(0f, 1f))) * (1f + (square - 1f) * morph.coerceIn(0f, 1f) * 0.9f)
         val x = c.x + r * ct; val y = c.y + r * st
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
@@ -193,7 +176,7 @@ private fun Slot(tab: HomeTab, lit: Float, selectedNow: Boolean, onClick: () -> 
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
     ) {
         GeoIconView(tab.icon, 21.dp, tint, filled = lit > 0.5f)
-        Text(tab.label, style = Geo.t.label.copy(fontSize = 13.sp, color = tint))
+        Text(tab.label, style = Geo.t.label.copy(fontSize = 13.sp, color = tint), maxLines = 1)
     }
 }
 
@@ -207,8 +190,6 @@ private fun Lens(modifier: Modifier, pressed: Animatable<Float, *>, onPress: () 
     val scale = remember { Animatable(1f) }
     val ripple = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val idle = rememberInfiniteTransition(label = "lens-idle")
-    val phase by idle.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "lens-phase")
     LaunchedEffect(src) {
         src.interactions.collect { i ->
             when (i) {
@@ -238,10 +219,10 @@ private fun Lens(modifier: Modifier, pressed: Animatable<Float, *>, onPress: () 
                 .onGloballyPositioned { coords -> onCentre(coords.localToRoot(Offset(coords.size.width / 2f, coords.size.height / 2f))) }
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
                 .drawBehind {
-                    // Morphing liquid core: a slowly wobbling drop at rest that melts into a soft rounded
-                    // square while pressed (superellipse n: 2 → 4), then springs back.
+                    // A round core that melts into a soft rounded square while pressed (superellipse n: 2 → 4),
+                    // then springs back. It holds still at rest, so an idle screen draws nothing.
                     val m = pressed.value.coerceIn(0f, 1.2f)
-                    val blob = liquidPath(size.minDimension / 2 - 1.dp.toPx(), center, phase, m)
+                    val blob = liquidPath(size.minDimension / 2 - 1.dp.toPx(), center, m)
                     drawPath(blob, Color(0x55000000), style = Stroke(6.dp.toPx())) // soft contact shadow
                     drawPath(blob, SignalYellow)
                     clipPath(blob) {

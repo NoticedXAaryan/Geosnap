@@ -6,13 +6,13 @@ appId: com.geosnap.app
       camera: deny
       location: deny
       microphone: deny
-- runFlow:
-    when:
-      visible:
-        id: onboarding-screen
-    commands:
-      - tapOn:
-          id: onboarding-skip
+# State was cleared, so onboarding always comes first; a cold start can take a few seconds.
+- extendedWaitUntil:
+    visible:
+      id: onboarding-skip
+    timeout: 20000
+- tapOn:
+    id: onboarding-skip
 # Photos is home; the camera orb sits in the middle of the bar.
 - extendedWaitUntil:
     visible:

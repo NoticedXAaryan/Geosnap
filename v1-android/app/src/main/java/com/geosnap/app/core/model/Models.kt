@@ -131,6 +131,13 @@ data class Capture(
     val placeConfirmedAt: String? = null,
     /** Weather at capture time (Open-Meteo), only when online lookup is on. */
     val weather: Weather? = null,
+    val favorite: Boolean = false,
+    /** When the user deleted it (ISO). It stays in Recently deleted for [com.geosnap.app.core.logic.Captures.TRASH_DAYS] days. */
+    val deletedAt: String? = null,
+    /** True when the album copy is the stamped one, so it can be refreshed after the place changes. Null on old records. */
+    val albumStamped: Boolean? = null,
+    /** Brought back from a backup: never add a second copy to the phone album. */
+    val restored: Boolean = false,
 )
 
 /* ---------- Preferences (v0 Preferences, same keys and defaults, plus v1 additions) ---------- */
@@ -197,6 +204,8 @@ data class Preferences(
     val timeFormat: TimeFormat = TimeFormat.Auto,
     val stampSize: StampSize = StampSize.Medium,
     val haptics: Boolean = true,
+    /** Photos shows many small tiles instead of large ones (pinch, or Look & feel). */
+    val compactGrid: Boolean = false,
     val shutterSound: Boolean = true,
     val mirrorFront: Boolean = true,
     val defaultMode: CaptureMode = CaptureMode.Photo,
