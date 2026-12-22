@@ -3,11 +3,9 @@ package com.geosnap.app.feature.settings
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,17 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
-import com.geosnap.app.BuildConfig
-import com.geosnap.app.core.design.Banner
-import com.geosnap.app.core.design.BannerTone
-import com.geosnap.app.core.design.ButtonVariant
 import com.geosnap.app.core.design.DetailScreen
 import com.geosnap.app.core.design.Geo
 import com.geosnap.app.core.design.GeoButton
@@ -49,7 +37,6 @@ import com.geosnap.app.core.design.LogoMark
 import com.geosnap.app.core.design.Radius
 import com.geosnap.app.core.design.Section
 import com.geosnap.app.core.design.Space
-import com.geosnap.app.core.design.springPress
 import com.geosnap.app.core.media.Share
 
 internal val SignalYellow = Color(0xFFFFE33B)

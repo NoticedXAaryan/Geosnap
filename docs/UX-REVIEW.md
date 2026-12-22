@@ -30,15 +30,29 @@ The review measures each screen against these four promises.
 | 8 | **Gallery thumbnails show a crushed stamp.** Thumbnails are cut from the stamped copy. | Make thumbnails from the original; the stamp is visible in the viewer. | Fixed in this pass |
 | 9 | **"Saved" overlaps the GPS chip.** The confirmation draws on top of the chip text and both become unreadable. | Give the confirmation an opaque background the same size as the chip. | Fixed in this pass |
 | 10 | **Video stamping re-encodes the whole clip afterwards.** A long clip costs minutes and battery before the stamped copy appears. | Longer term: burn the overlay during recording with a CameraX effect. Short term: show progress and keep the original playable right away (it already is). | Open |
-| 11 | **Storage doubles.** Every photo keeps the original, a stamped copy and an album copy. | Add a storage summary in Settings and an option to keep only one copy in the album. | Open |
+| 11 | **Storage doubles.** Every photo keeps the original, a stamped copy and an album copy. | Add a storage summary in Settings and an option to keep only one copy in the album. | Partly: **Settings → Storage & backup** shows where space goes and clears the cache. Each photo still keeps an original and a stamped copy. |
 
 ## P2: polish
 
-- **Large fonts.** Check the camera top bar and stamp chips at 200% system font size. Some labels clip (the quick-settings row at 11 sp).
+- **Large fonts.** Icons and action bars no longer clip (1.2). The camera's quick-settings row still needs a check at 200%.
 - **The empty Places tab** explains itself, but a first-time user doesn't know location must be on. Link straight to the location prompt.
 - **Album names are city-level** ("Pune"). A trip to two places in one city merges them. Consider grouping by venue when one is known.
-- **There's no undo after delete.** A short "Undo" snackbar would prevent painful mistakes for older users.
+- **Undo after delete** (done): deleting shows Undo, and items stay in Recently deleted for 30 days.
 - **Haptics** fire on many small actions. On a real phone, check that they still feel meaningful rather than buzzy.
+
+## 1.2 polish pass
+
+What changed, and the reason, so it isn't undone by accident:
+
+- **Photos lead.** Each day fills its rows edge to edge (`Captures.mosaicSpans`): one photo gets the full width, a pair shares it, longer days settle into thirds. Large tiles say where and when. Pinch, or Settings → Look & feel, switches to a compact grid.
+- **One filter row.** Only filters that would change what's on screen are offered.
+- **The title follows you.** While scrolling, it shows the day you're looking at; tap it to go back to the top.
+- **Selecting.** Tap a day's name to take the whole day.
+- **Viewer.** Opens from the tapped photo, drag down to close, double-tap zooms into that spot. The arrow beside the place name replaces the constant "Wrong place?" line.
+- **Calendar** runs from the first photo to this month; it no longer shows empty future months.
+- **Solid controls, no glass shader.** Photos showing through the tab bar made its labels hard to read, and the effect re-rendered on every frame. Controls use `Modifier.raised`.
+- **Nothing animates at rest.** The camera button used to wobble slightly, which redrew the home screen about 60 times a second while idle.
+- **Large fonts.** Icons ignore the system font size, and labels in fixed-height bars stop growing before they're cut off.
 
 ## Needs a real phone
 

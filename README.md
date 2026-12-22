@@ -26,7 +26,8 @@ Screenshots show the native Android app with sample captures. The [branding kit]
 - **Capture with context.** Save photos and short videos with the time and available GPS fix. Keep the original and create a stamped copy with the details you choose to show.
 - **Review where you were.** Browse captures on a map and confirm or edit a place name while preserving the original GPS coordinates.
 - **Organize on the device.** Group captures into trips for travel, site visits, or field documentation. Capture and organization work offline. Fresh map tiles and online place lookups need a connection.
-- **Share the right details.** Export a photo layout or a ZIP work package with selected metadata. Choose what location details to include.
+- **Share the right details.** Export a photo layout, a ZIP work package, or a KML/GPX map file. Choose what location details to include. Photos with a hidden location are shared without embedded GPS.
+- **Keep it safe.** Undo a delete, recover items for 30 days, and back up everything to one ZIP you can restore on another phone.
 
 GeoSnap works without an account. Donations are optional.
 

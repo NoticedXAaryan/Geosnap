@@ -1,6 +1,5 @@
 package com.geosnap.app.feature.viewer
 
-import kotlin.math.roundToInt
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,13 +15,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +84,7 @@ import com.geosnap.app.core.design.GeoSheet
 import com.geosnap.app.core.design.GeoTextField
 import com.geosnap.app.core.design.Icons
 import com.geosnap.app.core.design.ListRow
+import com.geosnap.app.core.design.Motion
 import com.geosnap.app.core.design.Radius
 import com.geosnap.app.core.design.Section
 import com.geosnap.app.core.design.Sora
@@ -111,22 +112,28 @@ import java.time.Instant
 fun ViewerScreen(nav: NavHostController, id: String) {
     val app = LocalApp.current
     val context = LocalContext.current
-    val captures by app.captures.captures.collectAsStateWithLifecycle()
+    val all by app.captures.captures.collectAsStateWithLifecycle()
+    // Swipe through the list this was opened from (an album, a search), not the whole library.
+    val order = remember { app.viewerScope?.takeIf { id in it } }
+    val captures = remember(all, order) { if (order == null) all else { val byId = all.associateBy { it.id }; order.mapNotNull { byId[it] } } }
     val p by app.prefs.prefs.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val start = remember { captures.indexOfFirst { it.id == id }.coerceAtLeast(0) }
     val pager = rememberPagerState(initialPage = start) { captures.size }
     var chrome by remember { mutableStateOf(true) }
+    var pulled by remember { mutableFloatStateOf(0f) }
     var showStamped by remember { mutableStateOf(true) }
     var infoOpen by remember { mutableStateOf(false) }
     var placeOpen by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
     var confirmOriginal by remember { mutableStateOf(false) }
     var lookingUp by remember { mutableStateOf(false) }
     var trimming by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val back: () -> Unit = { if (!nav.popBackStack()) nav.navigate(Routes.HOME) }
     LaunchedEffect(message) { if (message != null) { delay(3000); message = null } }
+
+    // After swiping to another photo there's no tile to shrink back into.
+    LaunchedEffect(pager.currentPage) { if (pager.currentPage != start) app.viewerOrigin = androidx.compose.ui.graphics.TransformOrigin.Center }
 
     val item = captures.getOrNull(pager.currentPage)
     if (item == null) {
@@ -163,21 +170,21 @@ fun ViewerScreen(nav: NavHostController, id: String) {
                         val ok = src != null && trimVideo(context, src, out, s, e)
                         trimming = false
                         if (ok) {
-                            app.captures.add(x.copy(id = newId, uri = "file://${out.absolutePath}", stampedUri = null, thumbUri = null, durationMs = e - s, albumAssetId = null, pendingStamp = true))
+                            app.captures.add(x.copy(id = newId, uri = "file://${out.absolutePath}", stampedUri = null, thumbUri = null, durationMs = e - s, albumAssetId = null, albumStamped = null, restored = false, pendingStamp = true))
                             app.saver.restamp(newId)
                             message = "Trimmed copy saved"
                         } else message = "Couldn't trim this video."
                     }
                 })
             } else {
-                ZoomableImage(CaptureRepository.fileOf(if (showStamped) x.stampedUri ?: x.uri else x.uri), describePlace(x).primary) { chrome = !chrome }
+                ZoomableImage(CaptureRepository.fileOf(if (showStamped) x.stampedUri ?: x.uri else x.uri), describePlace(x).primary, onPull = { pulled = it }, onDismiss = back) { chrome = !chrome }
             }
         }
 
         AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxWidth().height(140.dp).background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))))
         }
-        AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(chrome && pulled == 0f, enter = fadeIn(), exit = fadeOut()) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.md, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -190,9 +197,12 @@ fun ViewerScreen(nav: NavHostController, id: String) {
                     Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Change place") { placeOpen = true }.padding(vertical = 2.dp).testTag("media-title"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(place.primary, style = Geo.t.heading.copy(fontFamily = Sora, fontSize = 16.sp, letterSpacing = (-0.2).sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The arrow says the place can be changed; tapping opens the list of places nearby.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(place.primary, style = Geo.t.heading.copy(fontFamily = Sora, fontSize = 16.sp, letterSpacing = (-0.2).sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        GeoIconView(Icons.chevronDown, 14.dp, Color(0xB8FFFFFF))
+                    }
                     Text(formatCaptureTime(item.capturedAt, item.tzOffsetMinutes), style = Geo.t.caption.copy(fontSize = 12.sp, color = Color(0xB8FFFFFF)), maxLines = 1)
-                    Text("Wrong place? Tap to choose", style = Geo.t.caption.copy(fontSize = 11.sp, color = Color(0xFFF5C451)), maxLines = 1)
                 }
                 if (item.stampedUri != null || item.kind == MediaKind.Photo) {
                     Box(
@@ -214,23 +224,28 @@ fun ViewerScreen(nav: NavHostController, id: String) {
         }
 
         AnimatedVisibility(
-            chrome && !(item.kind == MediaKind.Video && trimming),
+            chrome && pulled == 0f && !(item.kind == MediaKind.Video && trimming),
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
         ) {
-            Row(
-                Modifier.navigationBarsPadding().padding(horizontal = Space.lg).padding(bottom = Space.md).fillMaxWidth()
+            com.geosnap.app.core.design.BarText(1f) { Row(
+                Modifier.navigationBarsPadding().padding(horizontal = Space.lg).padding(bottom = Space.md).widthIn(max = 480.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp)).background(CameraColors.glass).border(0.5.dp, CameraColors.glassBorder, RoundedCornerShape(28.dp)).padding(vertical = 6.dp),
             ) {
                 Action(Icons.share, "Share", "media-share") {
-                    if (place.kind == PlaceKind.Hidden) confirmOriginal = true
+                    if (Share.mayLeakLocation(item, showStamped)) confirmOriginal = true
                     else Share.captures(context, listOf(item), stamped = showStamped)
                 }
+                Action(if (item.favorite) Icons.heartFilled else Icons.heart, "Favourite", "media-favorite", filled = item.favorite) { app.captures.update(item.id) { it.copy(favorite = !it.favorite) } }
                 Action(Icons.pin, "Place", "media-place") { placeOpen = true }
                 Action(Icons.map, "Details", "media-info") { infoOpen = true }
-                Action(Icons.trash, "Delete", "media-delete") { confirmDelete = true }
-            }
+                Action(Icons.trash, "Delete", "media-delete") {
+                    val last = captures.size <= 1
+                    app.delete(setOf(item.id))
+                    if (last) back()
+                }
+            } }
         }
 
         message?.let {
@@ -256,21 +271,6 @@ fun ViewerScreen(nav: NavHostController, id: String) {
         onApply = { o -> app.captures.update(item.id) { it.copy(override = o) }; app.saver.restamp(item.id); placeOpen = false },
         onLookup = ::lookup,
     )
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete?", style = Geo.t.title) },
-        text = { Text(if (item.albumAssetId != null) "Removes it from GeoSnap. The copy in your phone's GeoSnap album is kept." else "Permanently removes it from GeoSnap.", style = Geo.t.body) },
-        confirmButton = {
-            TextButton(onClick = {
-                confirmDelete = false
-                val last = captures.size <= 1
-                app.captures.delete(setOf(item.id))
-                if (last) back()
-            }) { Text("Delete", color = Geo.c.danger) }
-        },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = Geo.c.text) } },
-        containerColor = Geo.c.surface,
-    )
     if (confirmOriginal) AlertDialog(
         onDismissRequest = { confirmOriginal = false },
         title = { Text("Share original file?", style = Geo.t.title) },
@@ -282,32 +282,53 @@ fun ViewerScreen(nav: NavHostController, id: String) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.Action(icon: GeoIcon, label: String, tag: String, onClick: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.Action(icon: GeoIcon, label: String, tag: String, filled: Boolean = false, onClick: () -> Unit) {
     Column(
         Modifier.weight(1f).heightIn(min = 52.dp).springPress(onClick = onClick, scaleTo = 0.92f, label = label).testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        GeoIconView(icon, 21.dp, Color.White)
-        Text(label, style = Geo.t.label.copy(fontSize = 12.sp, color = Color.White))
+        GeoIconView(icon, 21.dp, if (filled) CameraColors.selected else Color.White, filled = filled)
+        Text(label, style = Geo.t.label.copy(fontSize = 12.sp, color = Color.White), maxLines = 1)
     }
 }
 
-/** Pinch to zoom, double-tap to zoom in/out, pan while zoomed; single tap toggles the chrome. */
+/**
+ * Pinch to zoom, double-tap to zoom into that spot, pan while zoomed; a single tap toggles the chrome and
+ * dragging down puts the photo away. The drag is reported through [onPull] (0..1) so the screen can dim with it.
+ */
 @Composable
-private fun ZoomableImage(file: java.io.File?, description: String, onTap: () -> Unit) {
+private fun ZoomableImage(file: java.io.File?, description: String, onPull: (Float) -> Unit, onDismiss: () -> Unit, onTap: () -> Unit) {
     var scale by remember(file) { mutableFloatStateOf(1f) }
     var offset by remember(file) { mutableStateOf(Offset.Zero) }
+    var pull by remember(file) { mutableStateOf(Offset.Zero) }
+    val scope = rememberCoroutineScope()
+    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val report by androidx.compose.runtime.rememberUpdatedState(onPull)
     Box(
         Modifier.fillMaxSize()
             .pointerInput(file) {
-                detectTapGestures(onTap = { onTap() }, onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f })
+                detectTapGestures(onTap = { onTap() }, onDoubleTap = { at ->
+                    val fromScale = scale; val fromOffset = offset
+                    val toScale = if (fromScale > 1.01f) 1f else 2.5f
+                    // Keep the tapped spot under the finger.
+                    val toOffset = if (toScale == 1f) Offset.Zero else Offset((size.width / 2f - at.x) * (toScale - 1f), (size.height / 2f - at.y) * (toScale - 1f))
+                    scope.launch {
+                        androidx.compose.animation.core.animate(0f, 1f, animationSpec = Motion.sheet()) { k, _ ->
+                            scale = fromScale + (toScale - fromScale) * k
+                            offset = androidx.compose.ui.geometry.lerp(fromOffset, toOffset, k)
+                        }
+                    }
+                })
             }
             .pointerInput(file) {
-                // Only claim the gesture for pinches, or for panning while zoomed in. A one-finger swipe
-                // at normal size is left unconsumed so the pager can move to the next photo.
+                // Only claim the gesture for pinches, panning while zoomed in, or a drag that starts out downwards.
+                // A sideways swipe at normal size is left unconsumed so the pager can move to the next photo.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    var moved = Offset.Zero
+                    var pulling = false
+                    var decided = false
                     while (true) {
                         val ev = awaitPointerEvent()
                         val pressed = ev.changes.count { it.pressed }
@@ -315,6 +336,8 @@ private fun ZoomableImage(file: java.io.File?, description: String, onTap: () ->
                         val zoom = ev.calculateZoom()
                         val pan = ev.calculatePan()
                         if (pressed >= 2 || scale > 1.01f) {
+                            decided = true
+                            if (pulling) { pulling = false; pull = Offset.Zero; report(0f) }
                             val next = (scale * zoom).coerceIn(1f, 6f)
                             scale = next
                             // Keep the image covering the screen edge while panning.
@@ -324,6 +347,26 @@ private fun ZoomableImage(file: java.io.File?, description: String, onTap: () ->
                             // At the edge of a zoomed photo, let a horizontal swipe through to the pager.
                             val atEdge = pressed == 1 && ((pan.x > 0 && offset.x >= maxX) || (pan.x < 0 && offset.x <= -maxX))
                             if (!atEdge) ev.changes.forEach { it.consume() }
+                        } else {
+                            moved += pan
+                            if (!decided && moved.getDistance() > viewConfiguration.touchSlop) {
+                                decided = true
+                                pulling = moved.y > 0 && moved.y > kotlin.math.abs(moved.x) * 1.5f
+                            }
+                            if (pulling) {
+                                pull = moved.copy(y = moved.y.coerceAtLeast(0f))
+                                report((pull.y / (size.height * 0.4f)).coerceIn(0f, 1f))
+                                ev.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                    if (pulling) {
+                        if (pull.y > size.height * 0.14f) dismiss()
+                        else {
+                            val from = pull
+                            scope.launch {
+                                androidx.compose.animation.core.animate(1f, 0f, animationSpec = Motion.snappy()) { k, _ -> pull = from * k; report((pull.y / (size.height * 0.4f)).coerceIn(0f, 1f)) }
+                            }
                         }
                     }
                 }
@@ -332,7 +375,10 @@ private fun ZoomableImage(file: java.io.File?, description: String, onTap: () ->
     ) {
         if (file != null) AsyncImage(
             file, "Photo at $description", contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                val k = scale * (1f - 0.35f * (pull.y / size.height).coerceIn(0f, 1f))
+                scaleX = k; scaleY = k; translationX = offset.x + pull.x; translationY = offset.y + pull.y
+            },
         )
     }
 }
@@ -348,6 +394,7 @@ private fun DetailsSheet(item: Capture, lookingUp: Boolean, onClose: () -> Unit,
     val place = describePlace(item)
     var note by remember(item.id) { mutableStateOf(item.note) }
     var mapReady by remember { mutableStateOf(false) }
+    var choosingTrip by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(380); mapReady = true }
     val saveNote = { if (note.trim() != item.note) app.captures.update(item.id) { it.copy(note = note.trim()) } }
 
@@ -358,14 +405,12 @@ private fun DetailsSheet(item: Capture, lookingUp: Boolean, onClose: () -> Unit,
                 Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Radius.lg)).background(Color(0x1F7F7F7F))) {
                     if (mapReady) GeoMap(listOf(MapPin(item.id, fix.latitude, fix.longitude)), Modifier.fillMaxSize().testTag("media-map"), style = p.mapStyle, accuracyMeters = fix.accuracy)
                 }
-                Text(place.primary, style = Geo.t.label)
-                Text(describeFix(fix, item.fixStatus, item.fixAgeMs, p.units) + if (item.placeConfirmedAt != null) " · Confirmed by you" else "", style = Geo.t.caption)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    GeoButton(if (item.placeConfirmedAt != null) "Confirmed" else "Looks right", {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    val confirmed = item.placeConfirmedAt != null
+                    GeoButton(if (confirmed) "Confirmed" else "Looks right", {
                         app.captures.update(item.id) { it.copy(placeConfirmedAt = if (it.placeConfirmedAt != null) null else Instant.now().toString()) }
-                    }, icon = Icons.check, compact = true, variant = if (item.placeConfirmedAt != null) ButtonVariant.Tonal else ButtonVariant.Filled, testTag = "media-confirm-place")
-                    GeoButton("Change place", onChangePlace, icon = Icons.edit, compact = true, variant = ButtonVariant.Outlined, testTag = "media-change-place")
-                    GeoButton("Open in Maps", { Share.openUrl(context, GeoMath.mapsUrl(fix.latitude, fix.longitude)) }, icon = Icons.external, compact = true, variant = ButtonVariant.Text, testTag = "media-open-maps")
+                    }, Modifier.weight(1f), icon = if (confirmed) Icons.checkCircle else Icons.check, compact = true, variant = if (confirmed) ButtonVariant.Highlight else ButtonVariant.Tonal, testTag = "media-confirm-place")
+                    GeoButton("Open in Maps", { Share.openUrl(context, GeoMath.mapsUrl(fix.latitude, fix.longitude)) }, Modifier.weight(1f), icon = Icons.external, compact = true, variant = ButtonVariant.Tonal, testTag = "media-open-maps")
                 }
             }
         } else if (place.kind == PlaceKind.Hidden) Banner("Location is hidden for this capture, so no map is shown.", BannerTone.Info)
@@ -373,11 +418,15 @@ private fun DetailsSheet(item: Capture, lookingUp: Boolean, onClose: () -> Unit,
 
         Section {
             ListRow(place.primary, listOfNotNull(if (place.kind == PlaceKind.Edited) "Edited by you" else null, place.secondary.ifEmpty { null }).joinToString(" · ").ifEmpty { null },
-                icon = when (place.kind) { PlaceKind.Hidden -> Icons.eyeOff; PlaceKind.None -> Icons.pinOff; else -> Icons.pin }, onClick = onChangePlace)
-            if (fix != null) ListRow("Measured location", "${GeoMath.formatLatLng(fix.latitude, fix.longitude)}\n${describeFix(fix, item.fixStatus, item.fixAgeMs, p.units)}", icon = Icons.globe)
+                icon = when (place.kind) { PlaceKind.Hidden -> Icons.eyeOff; PlaceKind.None -> Icons.pinOff; else -> Icons.pin }, onClick = onChangePlace, testTag = "media-change-place", right = { Text("Change", style = Geo.t.label.copy(fontSize = 13.sp, color = Geo.c.highlight)) })
             val pl = item.place
-            if (pl != null && place.kind != PlaceKind.Hidden) ListRow("Address source", "${sourceLabel(pl.source)} · ${formatCaptureTime(pl.resolvedAt, null)}", icon = Icons.info, last = true)
-            else if (fix != null) ListRow(if (lookingUp) "Looking up…" else "Look up address", icon = Icons.refresh, onClick = if (lookingUp) null else onLookup, last = true)
+            val source = if (pl != null && place.kind != PlaceKind.Hidden) "Address from ${sourceLabel(pl.source)}" else null
+            if (fix != null) ListRow(GeoMath.formatLatLng(fix.latitude, fix.longitude), listOfNotNull(describeFix(fix, item.fixStatus, item.fixAgeMs, p.units), source).joinToString("\n"), icon = Icons.globe, last = source != null, right = { Text("Copy", style = Geo.t.label.copy(fontSize = 13.sp, color = Geo.c.highlight)) }, onClick = {
+                (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Coordinates", java.lang.String.format(java.util.Locale.US, "%.6f, %.6f", fix.latitude, fix.longitude)))
+                if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Coordinates copied", android.widget.Toast.LENGTH_SHORT).show()
+            })
+            if (source == null && fix != null) ListRow(if (lookingUp) "Looking up…" else "Look up address", icon = Icons.refresh, onClick = if (lookingUp) null else onLookup, last = true)
         }
         GeoTextField(note, { if (it.length <= 500) note = it }, label = "Note", placeholder = "Add a note", multiline = true, testTag = "media-note")
         Text("Category", style = Geo.t.overline)
@@ -385,6 +434,15 @@ private fun DetailsSheet(item: Capture, lookingUp: Boolean, onClose: () -> Unit,
             Category.entries.forEach { cat ->
                 GeoChip(cat.label, selected = item.category == cat.key, onClick = { app.captures.update(item.id) { it.copy(category = if (it.category == cat.key) null else cat.key) } }, testTag = "category-${cat.key}")
             }
+        }
+        Spacer(Modifier.height(Space.xs))
+        Section("Trip") {
+            ListRow(p.trips.find { it.id == item.tripId }?.title ?: "Not in a trip", icon = Icons.folder, onClick = { choosingTrip = true }, last = true, testTag = "media-trip")
+        }
+        if (choosingTrip) com.geosnap.app.feature.settings.TripPicker(p.trips, item.tripId, "Move to trip", { choosingTrip = false }) { trip ->
+            if (trip != null) app.prefs.update { it.copy(trips = (it.trips + trip).distinctBy { t -> t.id }) }
+            app.captures.fileUnder(setOf(item.id), trip?.id)
+            choosingTrip = false
         }
         Section("File") {
             ListRow("Captured", formatCaptureTime(item.capturedAt, item.tzOffsetMinutes))

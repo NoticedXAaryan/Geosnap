@@ -21,13 +21,13 @@ object Csv {
 
     val HEADER = listOf(
         "id", "kind", "captured_local", "captured_utc", "place_label", "place_status", "address",
-        "latitude", "longitude", "accuracy_m", "fix_status", "lookup_source", "category", "note",
+        "latitude", "longitude", "accuracy_m", "fix_status", "lookup_source", "category", "note", "trip",
     )
 
     private fun f6(v: Double) = String.format(Locale.US, "%.6f", v)
 
     /** Hidden locations are omitted entirely so a shared file never leaks them. */
-    fun export(captures: List<Capture>): String {
+    fun export(captures: List<Capture>, tripTitles: Map<String, String> = emptyMap()): String {
         val rows = mutableListOf(HEADER.joinToString(","))
         for (c in captures) {
             val place = describePlace(c)
@@ -48,6 +48,7 @@ object Csv {
                 if (hidden) "" else c.place?.source?.name?.lowercase() ?: "",
                 Category.of(c.category)?.label ?: "",
                 c.note,
+                c.tripId?.let { tripTitles[it] } ?: "",
             ).joinToString(",") { cell(it) }
         }
         return rows.joinToString("\r\n") + "\r\n"

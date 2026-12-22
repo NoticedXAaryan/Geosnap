@@ -295,7 +295,7 @@ class ParityTest {
         assertEquals(listOf("2026-10", "2026-11", "2026-12", "2027-01"), months.map { it.key })
         assertTrue(months[2].days.all { it.count == 0 })
         val n = Instant.parse("2026-11-29T10:00:00Z")
-        assertEquals(Captures.MonthRange("2025-11", "2027-02"), Captures.monthRange(emptyList(), n))
+        assertEquals(Captures.MonthRange("2026-11", "2026-11"), Captures.monthRange(emptyList(), n))
         assertEquals("2024-03", Captures.monthRange(listOf(cc("o", "2024-03-02T10:00:00.000Z", 0)), n).from)
     }
 

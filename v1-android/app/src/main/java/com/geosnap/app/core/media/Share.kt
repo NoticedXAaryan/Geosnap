@@ -9,6 +9,9 @@ import androidx.core.content.FileProvider
 import com.geosnap.app.BuildConfig
 import com.geosnap.app.core.data.CaptureRepository
 import com.geosnap.app.core.logic.Csv
+import com.geosnap.app.core.logic.GeoExport
+import com.geosnap.app.core.logic.PlaceKind
+import com.geosnap.app.core.logic.describePlace
 import com.geosnap.app.core.model.Capture
 import com.geosnap.app.core.model.MediaKind
 import java.io.File
@@ -17,6 +20,13 @@ import java.time.LocalDate
 /** Share sheets and outside links. */
 object Share {
     private fun uriFor(context: Context, file: File): Uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.files", file)
+
+    /**
+     * Whether the file that would be shared could give away a location the user has hidden. A stamped photo is
+     * re-rendered without GPS; originals and videos still carry it.
+     */
+    fun mayLeakLocation(c: Capture, stamped: Boolean = true): Boolean =
+        describePlace(c).kind == PlaceKind.Hidden && !(stamped && c.kind == MediaKind.Photo && c.stampedUri != null && !c.pendingStamp)
 
     fun captures(context: Context, list: List<Capture>, stamped: Boolean = true) {
         val uris = ArrayList(list.mapNotNull { c ->
@@ -32,10 +42,30 @@ object Share {
         context.startActivity(Intent.createChooser(intent, "Share"))
     }
 
-    fun csv(context: Context, list: List<Capture>) {
+    /** Shared files are copies in the cache; ones from earlier days are no longer being read by anyone. */
+    fun clearOldExports(context: Context) {
+        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        File(context.cacheDir, "exports").listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+    }
+
+    /** A route file other map apps open. Returns false when no capture has a location that may be shared. */
+    fun mapFile(context: Context, list: List<Capture>, format: GeoExport.Format): Boolean {
+        val points = GeoExport.points(list)
+        if (points.isEmpty()) return false
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(dir, "geosnap-${LocalDate.now()}.${format.extension}")
+        file.writeText(GeoExport.write(points, format))
+        val intent = Intent(Intent.ACTION_SEND).setType(format.mime)
+            .putExtra(Intent.EXTRA_STREAM, uriFor(context, file))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "Export map file"))
+        return true
+    }
+
+    fun csv(context: Context, list: List<Capture>, tripTitles: Map<String, String> = emptyMap()) {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, "geosnap-records-${LocalDate.now()}.csv")
-        file.writeText(Csv.export(list))
+        file.writeText(Csv.export(list, tripTitles))
         val intent = Intent(Intent.ACTION_SEND)
             .setType("text/csv")
             .putExtra(Intent.EXTRA_STREAM, uriFor(context, file))
@@ -44,12 +74,12 @@ object Share {
         context.startActivity(Intent.createChooser(intent, "Export records"))
     }
 
-    suspend fun workPackage(context: Context, list: List<Capture>) {
+    suspend fun workPackage(context: Context, list: List<Capture>, tripTitles: Map<String, String> = emptyMap()) {
         val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
             val out = File.createTempFile("geosnap-" + LocalDate.now() + "-", ".zip", dir)
             try {
-                out.outputStream().use { stream -> WorkPackage.write(stream, list) { CaptureRepository.fileOf(it.uri) } }
+                out.outputStream().use { stream -> WorkPackage.write(stream, list, tripTitles) { CaptureRepository.fileOf(it.uri) } }
                 out
             } catch (e: Exception) {
                 out.delete()

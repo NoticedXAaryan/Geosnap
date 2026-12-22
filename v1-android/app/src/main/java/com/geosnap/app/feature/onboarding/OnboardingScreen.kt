@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,7 +22,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -54,6 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
@@ -73,7 +77,6 @@ import com.geosnap.app.LocalApp
 import com.geosnap.app.R
 import com.geosnap.app.Routes
 import com.geosnap.app.core.design.Brand
-import com.geosnap.app.core.design.ButtonVariant
 import com.geosnap.app.core.design.Geo
 import com.geosnap.app.core.design.GeoButton
 import com.geosnap.app.core.design.GeoIcon
@@ -82,6 +85,7 @@ import com.geosnap.app.core.design.Icons
 import com.geosnap.app.core.design.LogoMark
 import com.geosnap.app.core.design.Manrope
 import com.geosnap.app.core.design.Radius
+import com.geosnap.app.core.design.Motion
 import com.geosnap.app.core.design.Sora
 import com.geosnap.app.core.design.Space
 import com.geosnap.app.core.logic.StampContent
@@ -143,6 +147,8 @@ fun OnboardingScreen(nav: NavHostController) {
         finish(true)
     }
 
+    // The card is as tall as its words need (up to 64%); the picture gets everything that's left.
+    val cardMax = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.64f
     Column(Modifier.fillMaxSize().background(Brand.Ink).safeDrawingPadding().testTag("onboarding-screen")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.md), verticalAlignment = Alignment.CenterVertically) {
             LogoMark(30.dp)
@@ -150,20 +156,21 @@ fun OnboardingScreen(nav: NavHostController) {
             Text("GeoSnap", style = Geo.t.heading.copy(fontFamily = Sora, fontSize = 20.sp, letterSpacing = (-0.4).sp, color = Brand.Bone), modifier = Modifier.weight(1f).testTag("onboarding-brand"))
             Text("Skip", style = Geo.t.label.copy(color = Color(0xB3F2EFE9)), modifier = Modifier.clickable(enabled = !busy) { finish(false) }.padding(Space.sm).testTag("onboarding-skip"))
         }
-        Box(Modifier.fillMaxWidth()) {
-            val artH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.36f).coerceAtLeast(200.dp)
-            HorizontalPager(pager, Modifier.fillMaxWidth().height(artH)) { i ->
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val art = minOf(maxHeight - 20.dp, maxWidth - Space.xl * 2, 380.dp).coerceAtLeast(0.dp)
+            HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
                 Box(Modifier.fillMaxSize().padding(horizontal = Space.xl), contentAlignment = Alignment.Center) {
                     when (PAGES[i].key) {
-                        "stamp" -> ExamplePhoto(Modifier.widthIn(max = 360.dp).fillMaxWidth().height(artH - 24.dp))
-                        "shoot" -> Image(painterResource(R.drawable.onboarding_capture), "Stack of instant photos", Modifier.size(artH - 20.dp))
-                        else -> Image(painterResource(R.drawable.onboarding_permissions), "Phone with a map pin", Modifier.size(artH - 20.dp))
+                        "stamp" -> ExamplePhoto(Modifier.widthIn(max = 420.dp).fillMaxSize().padding(vertical = Space.sm))
+                        "shoot" -> Image(painterResource(R.drawable.onboarding_capture), "Stack of instant photos", Modifier.size(art).softEdges())
+                        else -> Image(painterResource(R.drawable.onboarding_permissions), "Phone with a map pin", Modifier.size(art).softEdges())
                     }
                 }
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(Space.md).clip(RoundedCornerShape(36.dp)).background(Color(0xFF18181B)).padding(Space.xl),
+            Modifier.heightIn(max = cardMax).fillMaxWidth().padding(Space.md).clip(RoundedCornerShape(36.dp)).background(Color(0xFF18181B))
+                .animateContentSize(Motion.sheet()).padding(Space.xl),
             verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.Bottom),
         ) {
           Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -189,7 +196,7 @@ fun OnboardingScreen(nav: NavHostController) {
                 }
             }
           }
-            Row(Modifier.fillMaxWidth().padding(top = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            com.geosnap.app.core.design.BarText { Row(Modifier.fillMaxWidth().padding(top = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { contentDescription = "Page ${pager.currentPage + 1} of ${PAGES.size}" }) {
                     PAGES.indices.forEach { i ->
                         val w by animateDpAsState(if (i == pager.currentPage) 24.dp else 8.dp, label = "dot")
@@ -201,9 +208,17 @@ fun OnboardingScreen(nav: NavHostController) {
                     launcher.launch(PERMISSIONS.flatMap { it.manifest }.toTypedArray())
                 }, arrow = true, loading = busy, modifier = Modifier.widthIn(min = 160.dp), testTag = "onboarding-enable-location")
                 else GeoButton("Next", { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }, arrow = true, modifier = Modifier.widthIn(min = 160.dp), testTag = "onboarding-next")
-            }
+            } }
         }
     }
+}
+
+/** The artwork's own background is a shade off the screen's; fading its rim hides the square it sits in. */
+private fun Modifier.softEdges() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val rim = arrayOf(0f to Color.Transparent, 0.07f to Color.Black, 0.93f to Color.Black, 1f to Color.Transparent)
+    drawRect(Brush.horizontalGradient(*rim), blendMode = BlendMode.DstIn)
+    drawRect(Brush.verticalGradient(*rim), blendMode = BlendMode.DstIn)
 }
 
 @Composable

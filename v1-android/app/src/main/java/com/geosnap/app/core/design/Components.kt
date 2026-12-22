@@ -14,13 +14,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -32,9 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -52,20 +47,19 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -74,36 +68,29 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.geosnap.app.R
-import dev.chrisbanes.haze.HazeState
 
-/* ---------- Glass plumbing ---------- */
+/* ---------- Material ---------- */
 
-/** The backdrop that glass on the current screen refracts. Null where there is none (plain fill fallback). */
-val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
-
-/** Any glass surface. Real refraction when a backdrop is provided, a tinted translucent fill otherwise. */
+/**
+ * The surface every floating control is made of: solid, so whatever scrolls beneath never muddles the icon on
+ * it, lit softly from above with a fine bright edge that fades towards the bottom.
+ */
 @Composable
-fun Modifier.glass(
-    shape: RoundedCornerShape,
-    weight: GlassWeight = GlassWeight.Regular,
-    tint: Color? = null,
-    interactionSource: MutableInteractionSource? = null,
-): Modifier {
-    val haze = LocalHaze.current
+fun Modifier.raised(shape: RoundedCornerShape, tint: Color? = null): Modifier {
     val c = Geo.c
-    return if (haze != null) {
-        this.geoGlass(haze, shape, weight, tint, interactionSource).border(0.5.dp, c.glassRim, shape)
-    } else {
-        val a = when (weight) { GlassWeight.Thin -> 0.7f; GlassWeight.Regular -> 0.85f; GlassWeight.Thick -> 0.94f }
-        this.clip(shape).background((tint ?: c.surfaceVariant).copy(alpha = a)).border(0.5.dp, c.glassRim, shape)
+    val base = tint ?: c.surface
+    val brushes = remember(base, c.dark) {
+        val lit = if (c.dark) Color.White.copy(alpha = 0.055f).compositeOver(base) else Color.White
+        Brush.verticalGradient(listOf(lit, base)) to
+            Brush.verticalGradient(if (c.dark) listOf(Color(0x33FFFFFF), Color(0x0DFFFFFF)) else listOf(Color(0x0F000000), Color(0x24000000)))
     }
+    return this.clip(shape).background(brushes.first).border(0.75.dp, brushes.second, shape)
 }
 
 /* ---------- Brand ---------- */
@@ -120,23 +107,6 @@ fun LogoMark(size: Dp = 28.dp, modifier: Modifier = Modifier) {
 }
 
 /* ---------- Screen ---------- */
-
-/** Top-level header: optional logo, display title, subtitle, actions on the right. */
-@Composable
-fun ScreenHeader(title: String, subtitle: String? = null, brand: Boolean = false, right: @Composable RowScope.() -> Unit = {}) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Space.lg, vertical = Space.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.md),
-    ) {
-        if (brand) LogoMark(32.dp)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = Geo.t.display, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-            if (subtitle != null) Text(subtitle, style = Geo.t.caption)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically, content = right)
-    }
-}
 
 /** Standard pushed screen: back button, title, scrollable body. */
 @Composable
@@ -220,7 +190,7 @@ fun GeoButton(
 
 private fun Modifier.alphaDisabled() = this.alpha(0.4f)
 
-enum class IconButtonVariant { Standard, Tonal, Camera, Glass }
+enum class IconButtonVariant { Standard, Tonal, Camera, Raised }
 
 @Composable
 fun GeoIconButton(
@@ -246,7 +216,7 @@ fun GeoIconButton(
             .springPress(onClick = onClick, interactionSource = src, scaleTo = Motion.SCALE_ICON, enabled = enabled, label = label)
             .then(
                 when (variant) {
-                    IconButtonVariant.Glass -> Modifier.glass(shape, GlassWeight.Thin, interactionSource = src)
+                    IconButtonVariant.Raised -> Modifier.raised(shape)
                     IconButtonVariant.Tonal -> Modifier.clip(shape).background(c.surfaceVariant)
                     IconButtonVariant.Camera -> Modifier.clip(shape).background(Color(0x40000000)).border(1.dp, if (active) c.highlight else Color(0x47FFFFFF), shape)
                     IconButtonVariant.Standard -> Modifier
@@ -263,7 +233,7 @@ fun GeoIconButton(
 /* ---------- Chips & segmented ---------- */
 
 @Composable
-fun GeoChip(label: String, selected: Boolean = false, onClick: () -> Unit, icon: GeoIcon? = null, count: Int? = null, testTag: String? = null) {
+fun GeoChip(label: String, selected: Boolean = false, onClick: () -> Unit, icon: GeoIcon? = null, testTag: String? = null) {
     val c = Geo.c
     val shape = RoundedCornerShape(50)
     Row(
@@ -275,17 +245,12 @@ fun GeoChip(label: String, selected: Boolean = false, onClick: () -> Unit, icon:
             .border(0.5.dp, if (selected) c.primary else c.border, shape)
             .heightIn(min = 40.dp)
             .padding(horizontal = Space.lg)
-            .semantics { contentDescription = if (count != null) "$label, $count" else label; stateDescription = if (selected) "Selected" else "" },
+            .semantics { contentDescription = label; stateDescription = if (selected) "Selected" else "" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (icon != null) GeoIconView(icon, 15.dp, if (selected) c.onPrimary else c.textMuted)
         Text(label, style = Geo.t.label.copy(fontSize = 14.sp, color = if (selected) c.onPrimary else c.textMuted))
-        if (count != null) {
-            Box(Modifier.sizeIn(minWidth = 22.dp).height(22.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) c.onPrimary else c.surfaceVariant).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                Text("$count", style = Geo.t.label.copy(fontSize = 11.sp, color = if (selected) c.primary else c.textMuted))
-            }
-        }
     }
 }
 
@@ -315,12 +280,6 @@ fun <T> Segmented(value: T, options: List<SegOption<T>>, onChange: (T) -> Unit, 
 }
 
 /* ---------- Cards & lists ---------- */
-
-@Composable
-fun GeoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val c = Geo.c
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.xl)).background(c.surface).border(0.5.dp, c.border, RoundedCornerShape(Radius.xl)).padding(Space.lg), content = content)
-}
 
 /** Settings-style group. Collapsible sections show a summary while closed and rotate their chevron. */
 @Composable
@@ -504,7 +463,7 @@ fun GeoTextField(
 
 /* ---------- Bottom sheet ---------- */
 
-/** Glass bottom sheet: drag down or tap outside to close; title row with a close button. */
+/** Bottom sheet: drag down or tap outside to close; title row with a close button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GeoSheet(title: String, onClose: () -> Unit, testTag: String? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -513,7 +472,7 @@ fun GeoSheet(title: String, onClose: () -> Unit, testTag: String? = null, conten
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = state,
-        containerColor = if (c.dark) Color(0xF21C1C20) else Color(0xF7FFFFFF),
+        containerColor = if (c.dark) Color(0xFF17171A) else Color(0xFFFAFAF8),
         scrimColor = c.scrim,
         shape = RoundedCornerShape(topStart = Radius.xl, topEnd = Radius.xl),
         dragHandle = { Box(Modifier.padding(vertical = Space.sm).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(c.borderStrong)) },
@@ -565,12 +524,3 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, image
     }
 }
 
-/** Soft fade at the top of scrolling content so it slips under the header instead of a hard line. */
-@Composable
-fun BoxScope.TopFade(height: Dp = 28.dp) {
-    val bg = Geo.c.background
-    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(height).background(Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0f)))))
-}
-
-@Composable
-fun ProvideGlass(state: HazeState?, content: @Composable () -> Unit) = CompositionLocalProvider(LocalHaze provides state, content = content)

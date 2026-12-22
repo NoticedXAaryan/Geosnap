@@ -67,14 +67,13 @@ import com.geosnap.app.core.design.Geo
 import com.geosnap.app.core.design.GeoButton
 import com.geosnap.app.core.design.GeoIconButton
 import com.geosnap.app.core.design.GeoIconView
-import com.geosnap.app.core.design.GlassWeight
 import com.geosnap.app.core.design.IconButtonVariant
 import com.geosnap.app.core.design.Icons
 import com.geosnap.app.core.design.Radius
 import com.geosnap.app.core.design.Sora
 import com.geosnap.app.core.design.Space
 import com.geosnap.app.core.design.TabBarSpace
-import com.geosnap.app.core.design.glass
+import com.geosnap.app.core.design.raised
 import com.geosnap.app.core.design.springPress
 import com.geosnap.app.core.logic.Captures
 import com.geosnap.app.core.logic.Geo as GeoMath
@@ -124,8 +123,8 @@ fun PlacesScreen(nav: NavHostController) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             Text("Places", style = t.display, modifier = Modifier.weight(1f).semantics { heading() })
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                if (albumsAll.isNotEmpty()) GeoIconButton(Icons.search, "Search places", { searchOpen = !searchOpen }, variant = IconButtonVariant.Glass, active = searchOpen, testTag = "places-search-toggle")
-                GeoIconButton(Icons.settings, "Settings", { nav.navigate(Routes.SETTINGS) }, variant = IconButtonVariant.Glass, testTag = "places-settings")
+                if (albumsAll.isNotEmpty()) GeoIconButton(Icons.search, "Search places", { searchOpen = !searchOpen }, variant = IconButtonVariant.Raised, active = searchOpen, testTag = "places-search-toggle")
+                GeoIconButton(Icons.settings, "Settings", { nav.navigate(Routes.SETTINGS) }, variant = IconButtonVariant.Raised, testTag = "places-settings")
             }
         }
     }
@@ -177,8 +176,8 @@ fun PlacesScreen(nav: NavHostController) {
                             MapControlButton(Icons.map, if (mapExpanded) "Collapse map" else "Expand map", "map-resize", active = mapExpanded) { mapExpanded = !mapExpanded }
                         }
                         androidx.compose.animation.AnimatedVisibility(visible = selected.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(Space.sm), enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                            if (selected.size > 1) ClusterStrip(selected) { nav.navigate(Routes.viewer(it)) }
-                            else if (selected.size == 1) PinPreview(selected[0]) { nav.navigate(Routes.viewer(selected[0].id)) }
+                            if (selected.size > 1) ClusterStrip(selected) { app.viewerScope = selected.map { s -> s.id }; nav.navigate(Routes.viewer(it)) }
+                            else if (selected.size == 1) PinPreview(selected[0], prefs.units) { app.viewerScope = null; nav.navigate(Routes.viewer(selected[0].id)) }
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = Space.sm), verticalAlignment = Alignment.Bottom) {
@@ -191,6 +190,8 @@ fun PlacesScreen(nav: NavHostController) {
                 AlbumCard(a, dateRange(a), Modifier.animateItem()) { nav.navigate(Routes.home(place = a.name)) { launchSingleTop = true } }
             }
         }
+        // Keeps the clock readable while the map or a photo scrolls beneath it.
+        Box(Modifier.fillMaxWidth().background(c.background).statusBarsPadding())
     }
 }
 
@@ -198,7 +199,7 @@ fun PlacesScreen(nav: NavHostController) {
 private fun PlaceSearch(query: String, onChange: (String) -> Unit) {
     val c = Geo.c
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 50.dp).glass(RoundedCornerShape(50), GlassWeight.Thin).padding(horizontal = Space.lg),
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).raised(RoundedCornerShape(50)).padding(horizontal = Space.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
@@ -236,7 +237,7 @@ private fun AlbumCard(album: Captures.PlaceAlbum, range: String, modifier: Modif
 }
 
 @Composable
-private fun PinPreview(item: Capture, onOpen: () -> Unit) {
+private fun PinPreview(item: Capture, units: com.geosnap.app.core.model.DistanceUnit, onOpen: () -> Unit) {
     val context = LocalContext.current
     val place = describePlace(item)
     Row(
@@ -247,7 +248,7 @@ private fun PinPreview(item: Capture, onOpen: () -> Unit) {
         Thumb(item, Modifier.size(56.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(place.primary, style = Geo.t.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val accuracy = item.fix?.accuracy?.let { GeoMath.formatAccuracy(it, com.geosnap.app.core.model.DistanceUnit.Metric) }
+            val accuracy = item.fix?.accuracy?.let { GeoMath.formatAccuracy(it, units) }
             Text(accuracy ?: "GPS accuracy unavailable", style = Geo.t.caption)
         }
         item.fix?.let { fix ->

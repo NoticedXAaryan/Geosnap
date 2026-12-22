@@ -11,9 +11,12 @@ The Android build now supports active trips, batch filing, editable photo layout
 | Workstream | Delivered | How to use it |
 | --- | --- | --- |
 | Capture | Best requests high-resolution stills and quality-priority processing. Preview negotiates its own resolution. Supported lenses expose HDR and Night through CameraX Extensions, with standard capture as fallback. | Open Camera. For vendor processing, expand the camera controls and choose an available mode. |
-| Organization | Named trips, an active trip for new captures, unfiled captures, per-trip gallery timelines, batch move and removal from a trip. Older records open as unfiled. | Choose **Settings → File new captures under**. Long-press photos for **Move to trip**. Choose Unfiled to remove the association. |
+| Organization | Named trips, an active trip for new captures, unfiled captures, per-trip gallery timelines, batch move and removal from a trip. Older records open as unfiled. | Choose **Settings → Saving & trips → File new captures under**. Long-press photos for **Move to trip**. Choose Unfiled to remove the association. |
 | Photo layouts | Place caption, postcard, field record, photo strip, before and after, and contact sheet. Available layouts depend on selection size. Dark/light paper, title, fit/fill, per-frame crop anchor, order and field controls. | Select 1–6 photos and choose **Create photo layout**. Share the preview JPEG. Reopen the same selection to resume the last saved draft. |
 | Work exports | CSV, or ZIP with CSV, JSON manifest and eligible original files. The manifest maps IDs to numbered files and includes byte counts and SHA-256. ZIP construction streams files on a background thread. | Long-press a gallery item, select the records and tap Export. Choose location and notes, then **Share CSV** or **Create ZIP**. |
+| Trip management | Trips have a cover, dates, places and straight-line distance. Rename, export to KML, choose the active trip, or delete without losing photos. | Tap **Manage** in the trip row on Photos, or **Settings → Saving & trips → Manage trips**. |
+| Safety | Deletes can be undone and stay in Recently deleted for 30 days. Records survive a damaged index. A ZIP backup restores originals, stamped copies, notes and trips without replacing anything. | **Settings → Storage & backup**. |
+| Map exports | KML and GPX of the selected captures. Hidden locations are left out. | Select photos, tap Export, choose a map format. |
 | Transparency | Settings exposes the source repository and retains optional support. | Open **Settings → About → Source repository**. |
 
 ## Verification on 3 December 2026
@@ -54,6 +57,6 @@ The immutable original is the reference for optical quality. Stamped images use 
 | --- | --- | --- |
 | P1 | Place confidence and provider coverage | Evaluate two adjacent venues, uncertain fixes and offline lookup. Only describe an unambiguous venue as matched when the available provider evidence supports it. |
 | P1 | Recovery under storage pressure | Interrupt capture processing and large exports on a low-storage phone. Verify pending work resumes, old records survive, and failures are visible with an actionable retry. |
-| P2 | Trip management | Add editable site/client, trip dates, archive and project-scoped maps. Validate archive/reassignment against a 1,000-capture library. |
+| P2 | Trip details | Add editable site/client, trip dates, archive and project-scoped maps. Validate archive/reassignment against a 1,000-capture library. |
 | P2 | Editorial workflow | Add multiple named drafts, editable per-frame captions, finer crop controls and export history. Reopen after restart and handle source deletion gracefully. |
 | P2 | Distribution hardening | Exercise API 26 and a current Android release, smoke-test a minified signed build, and review remaining Android lint warnings before public release. |

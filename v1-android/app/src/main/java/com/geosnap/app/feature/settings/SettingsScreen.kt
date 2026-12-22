@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +75,8 @@ import com.geosnap.app.core.logic.PermissionState
 import com.geosnap.app.core.logic.StampInput
 import com.geosnap.app.core.logic.StampOptions
 import com.geosnap.app.core.logic.buildStamp
+import com.geosnap.app.core.data.StorageUsage
+import com.geosnap.app.core.media.BackupRunner
 import com.geosnap.app.core.media.Share
 import com.geosnap.app.core.model.Appearance
 import com.geosnap.app.core.model.CameraAspect
@@ -106,6 +109,7 @@ enum class SettingsPage(val route: String, val title: String) {
     Camera("camera", "Camera"),
     Stamp("stamp", "Stamp"),
     Saving("saving", "Saving & trips"),
+    Storage("storage", "Storage & backup"),
     Location("location", "Location & privacy"),
     Maps("maps", "Maps & units"),
     General("general", "Look & feel"),
@@ -136,7 +140,8 @@ fun SettingsScreen(nav: NavHostController) {
         Group("Taking photos") {
             NavRow(Icons.camera, TileYellow, "Camera", "${aspectLabel(p.cameraAspect)} · ${if (p.photoQuality == PhotoQuality.Max) "best quality" else "space-saving"} · opens in ${p.defaultMode.name.lowercase()}", "settings-camera") { open(SettingsPage.Camera) }
             NavRow(Icons.stamp, TileCoral, "Stamp", "${STYLES.first { it.first == p.overlayStyle }.second} · ${p.stampSize.name.lowercase()} · ${p.overlayPosition.name.lowercase()}", "settings-stamp") { open(SettingsPage.Stamp) }
-            NavRow(Icons.folder, TileSand, "Saving & trips", "${when (p.librarySave) { LibrarySaveMode.Stamped -> "Album gets the stamped copy"; LibrarySaveMode.Original -> "Album gets the original"; LibrarySaveMode.Off -> "Kept in GeoSnap only" }} · ${p.trips.find { it.id == p.activeTripId }?.title ?: "no trip"}", "settings-saving", last = true) { open(SettingsPage.Saving) }
+            NavRow(Icons.folder, TileSand, "Saving & trips", "${when (p.librarySave) { LibrarySaveMode.Stamped -> "Album gets the stamped copy"; LibrarySaveMode.Original -> "Album gets the original"; LibrarySaveMode.Off -> "Kept in GeoSnap only" }} · ${p.trips.find { it.id == p.activeTripId }?.title ?: "no trip"}", "settings-saving") { open(SettingsPage.Saving) }
+            NavRow(Icons.download, TileBlue, "Storage & backup", "Back up, restore and recently deleted", "settings-storage", last = true) { open(SettingsPage.Storage) }
         }
         Group("Location") {
             NavRow(Icons.shield, TileGreen, "Location & privacy", "${if (permission == PermissionState.Granted) "Location on" else "Location off"} · ${if (p.onlineLookup) "addresses looked up online" else "offline only"}", "settings-privacy") { open(SettingsPage.Location) }
@@ -248,16 +253,19 @@ fun SettingsPageScreen(nav: NavHostController, page: SettingsPage) {
                     Choice("Save to album", last = true) { Segmented(p.librarySave, listOf(SegOption(LibrarySaveMode.Stamped, "With stamp"), SegOption(LibrarySaveMode.Original, "Original"), SegOption(LibrarySaveMode.Off, "Don't save")), { v -> up { it.copy(librarySave = v) } }, testTagPrefix = "library-save") }
                 }
                 Group("Trips", footer = "New photos and videos go into this trip until you change it.") {
-                    ListRow("File new captures under", p.trips.find { it.id == p.activeTripId }?.title ?: "No trip", icon = Icons.layers, onClick = { choosingTrip = true }, last = true, testTag = "settings-active-trip")
+                    ListRow("File new captures under", p.trips.find { it.id == p.activeTripId }?.title ?: "No trip", icon = Icons.layers, onClick = { choosingTrip = true }, testTag = "settings-active-trip")
+                    ListRow("Manage trips", if (p.trips.isEmpty()) "Create your first trip" else "Rename, export or delete ${p.trips.size} ${if (p.trips.size == 1) "trip" else "trips"}", icon = Icons.folder, onClick = { nav.navigate(Routes.TRIPS) }, last = true, testTag = "settings-manage-trips")
                 }
                 Group("Your records") {
-                    ListRow("Export all records", if (captures.isEmpty()) "Nothing to export yet" else "CSV of ${captures.size} captures: place, coordinates, time, notes", icon = Icons.export, onClick = { if (captures.isNotEmpty()) Share.csv(context, captures) }, last = true, testTag = "settings-export")
+                    ListRow("Export all records", if (captures.isEmpty()) "Nothing to export yet" else "CSV of ${captures.size} captures: place, coordinates, time, notes", icon = Icons.export, onClick = { if (captures.isNotEmpty()) Share.csv(context, captures, p.trips.associate { it.id to it.title }) }, last = true, testTag = "settings-export")
                 }
                 if (choosingTrip) TripPicker(p.trips, p.activeTripId, "Trip for new captures", { choosingTrip = false }) { trip ->
                     up { old -> old.copy(trips = (old.trips + listOfNotNull(trip)).distinctBy { it.id }, activeTripId = trip?.id) }
                     choosingTrip = false
                 }
             }
+
+            SettingsPage.Storage -> StoragePage(nav)
 
             SettingsPage.Location -> {
                 Group("Location access") {
@@ -301,6 +309,9 @@ fun SettingsPageScreen(nav: NavHostController, page: SettingsPage) {
                 Group("Appearance") {
                     Choice("Theme", last = true) { Segmented(p.appearance, listOf(SegOption(Appearance.System, "Like phone"), SegOption(Appearance.Light, "Light"), SegOption(Appearance.Dark, "Dark")), { v -> up { it.copy(appearance = v) } }, testTagPrefix = "appearance") }
                 }
+                Group("Photos", footer = "You can also pinch the photo grid to switch.") {
+                    Choice("Grid", last = true) { Segmented(p.compactGrid, listOf(SegOption(false, "Large"), SegOption(true, "Compact")), { v -> up { it.copy(compactGrid = v) } }, testTagPrefix = "grid") }
+                }
                 Group("Opening GeoSnap", footer = "Opening straight into the camera is quickest for site work.") {
                     Choice("Open to", last = true) { Segmented(p.startScreen, listOf(SegOption(StartScreen.Photos, "Photos"), SegOption(StartScreen.Camera, "Camera")), { v -> up { it.copy(startScreen = v, openCameraOnLaunch = v == StartScreen.Camera) } }, testTagPrefix = "start-screen") }
                 }
@@ -327,6 +338,63 @@ fun SettingsPageScreen(nav: NavHostController, page: SettingsPage) {
                 }
             }
         }
+    }
+}
+
+/* ---------- Storage & backup ---------- */
+
+@Composable
+private fun StoragePage(nav: NavHostController) {
+    val app = LocalApp.current
+    val context = LocalContext.current
+    val captures by app.captures.captures.collectAsStateWithLifecycle()
+    val trash by app.captures.trash.collectAsStateWithLifecycle()
+    val state by app.backups.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var usage by remember { mutableStateOf<StorageUsage?>(null) }
+    var measured by remember { mutableStateOf(0) }
+    LaunchedEffect(captures, trash, measured) { usage = StorageUsage.measure(context, captures, trash) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) app.backups.backUp(uri) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) app.backups.restore(uri) }
+    val working = state as? BackupRunner.State.Working
+
+    Group("Backup", footer = "One ZIP with every original, stamped copy, place, note and trip. GeoSnap has no account, so this file is how you move everything to a new phone. It contains exact locations: keep it somewhere private.") {
+        ListRow(
+            "Back up everything", if (captures.isEmpty()) "Nothing to back up yet" else "${captures.size} ${if (captures.size == 1) "capture" else "captures"}${usage?.let { " · about ${StorageUsage.format(it.originals + it.stamped)}" } ?: ""}",
+            icon = Icons.export, testTag = "storage-backup",
+            onClick = if (working == null && captures.isNotEmpty()) ({ save.launch("geosnap-backup-${java.time.LocalDate.now()}.zip") }) else null,
+        )
+        ListRow(
+            "Restore from a backup", "Adds what's missing. Nothing on this phone is replaced.", icon = Icons.download, last = true, testTag = "storage-restore",
+            onClick = if (working == null) ({ pick.launch(arrayOf("application/zip", "application/octet-stream")) }) else null,
+        )
+        if (working != null) Column(Modifier.fillMaxWidth().padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Text("${working.label} Keep GeoSnap open.", style = Geo.t.caption)
+            val f = working.fraction
+            if (f != null) LinearProgressIndicator({ f }, Modifier.fillMaxWidth(), color = Geo.c.highlight, trackColor = Geo.c.surfaceVariant)
+            else LinearProgressIndicator(Modifier.fillMaxWidth(), color = Geo.c.highlight, trackColor = Geo.c.surfaceVariant)
+        }
+        (state as? BackupRunner.State.Finished)?.let { done ->
+            Row(Modifier.fillMaxWidth().padding(Space.lg).testTag("backup-result"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                GeoIconView(if (done.ok) Icons.checkCircle else Icons.info, 20.dp, if (done.ok) Geo.c.success else Geo.c.danger)
+                Text(done.message, style = Geo.t.body, modifier = Modifier.weight(1f))
+                GeoButton("OK", app.backups::dismiss, compact = true, variant = ButtonVariant.Text)
+            }
+        }
+    }
+    Group("On this phone") {
+        val u = usage
+        val size = { bytes: Long? -> if (bytes == null) "Measuring…" else StorageUsage.format(bytes) }
+        ListRow("Originals", size(u?.originals), icon = Icons.photo)
+        ListRow("Stamped copies", size(u?.stamped), icon = Icons.stamp)
+        ListRow(
+            "Recently deleted", if (trash.isEmpty()) "Empty" else "${trash.size} ${if (trash.size == 1) "item" else "items"} · ${size(u?.trash)}", icon = Icons.trash,
+            onClick = { nav.navigate(Routes.TRASH) }, testTag = "storage-trash",
+        )
+        ListRow(
+            "Clear cache", "${size(u?.cache)} · map tiles and temporary files", icon = Icons.refresh, last = true, testTag = "storage-clear-cache",
+            onClick = { scope.launch { StorageUsage.clearCache(context, app.http); measured++ } },
+        )
     }
 }
 
